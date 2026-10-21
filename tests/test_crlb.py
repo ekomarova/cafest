@@ -1,0 +1,123 @@
+"""Cramer-Rao bounds: closed forms, numeric Fisher matrix, limits, and Monte-Carlo efficiency of the estimator."""
+
+import numpy as np
+import pytest
+
+from cafest.core import crlb
+from cafest.core.signals import SignalSpec, generate
+
+FS = 600e3
+N = 64
+
+
+def _msk(n=N, seed=1, **kw):
+    return generate(SignalSpec(n=n, **kw), seed=seed).ref_clean
+
+
+def test_scaling_with_snr_and_n():
+    s10, s30 = crlb.tone_std_hz(FS, 5000, 10.0), crlb.tone_std_hz(FS, 5000, 30.0)
+    assert s10 / s30 == pytest.approx(10.0, rel=1e-12)                    # sigma ~ SNR^(-1/2)
+    a, b = crlb.tone_std_hz(FS, 1000, 10.0), crlb.tone_std_hz(FS, 10000, 10.0)
+    slope = np.log(b / a) / np.log(10.0)
+    assert slope == pytest.approx(-1.5, abs=1e-5)                          # sigma ~ N^(-3/2) at large N
+
+
+def test_control_value_for_the_default_scale():
+    # N = 10000, fs = 600 kHz, 10 dB: 0.0740 Hz with sigma^2 = E|w|^2 (the planning note said ~0.1 Hz: that is the factor-12 convention)
+    s = crlb.tone_std_hz(FS, 10000, 10.0)
+    assert s == pytest.approx(0.07397, abs=1e-5)
+    assert np.sqrt(2.0) * s == pytest.approx(0.1046, abs=1e-4)             # the factor-12 value, for the record
+
+
+def test_numeric_fim_equals_tone_formula_for_constant_envelope():
+    for n in (16, 64, 200):
+        for snr in (0.5, 10.0, 1000.0):
+            num = crlb.crlb_a_numeric(_msk(n), sigma2=1.0 / snr)
+            assert abs(num / crlb.tone_var_omega(n, snr) - 1.0) < 1e-6
+
+
+def test_numeric_fim_for_varying_envelope_matches_weighted_formula():
+    q = generate(SignalSpec(modulation="qam16", n=N), seed=2).ref_clean
+    p, k = np.abs(q) ** 2, np.arange(N)
+    expected = 0.1 / (2.0 * (np.sum(k**2 * p) - np.sum(k * p) ** 2 / np.sum(p)))
+    assert crlb.crlb_a_numeric(q, 0.1) == pytest.approx(expected, rel=1e-9)
+
+
+def test_t_rms_form_equals_closed_form():
+    s = _msk(N)
+    v_hz2 = crlb.tone_var_from_trms_hz2(crlb.t_rms(s, FS), N, 10.0)
+    assert v_hz2 == pytest.approx(crlb.tone_var_omega(N, 10.0) * (FS / (2 * np.pi)) ** 2, rel=1e-12)
+
+
+def test_unknown_amplitude_and_phase_do_not_change_the_bound_but_delay_does():
+    s = _msk(N)
+    a_full = crlb.crlb_a_numeric(s, 0.1)
+    a_phase_only = crlb.crlb_a_numeric(s, 0.1, with_amplitude=False)
+    assert a_full == pytest.approx(a_phase_only, rel=1e-12)                # amplitude decouples from omega
+    make = lambda d: generate(SignalSpec(n=N, delay=d), seed=1).ref_clean   # template at fractional delay
+    dtau = crlb.delay_derivative(make, 0.0)
+    joint = crlb.crlb_a_numeric(s, 0.1, extra=[dtau])
+    assert joint >= a_full * (1 - 1e-12)                                    # extra nuisance parameter cannot lower the bound
+    assert np.isfinite(joint)
+
+
+def test_b_numeric_matches_deterministic_closed_form_and_limits():
+    s = _msk(48)
+    for r1, r2 in ((10.0, 10.0), (100.0, 3.0), (0.316, 0.316), (5.0, 50.0)):
+        num = crlb.crlb_b_numeric(s, 1 / r1, 1 / r2)
+        assert abs(num / crlb.det_var_omega(48, r1, r2) - 1.0) < 1e-9
+    # SNR1 -> infinity gives scenario (a) (both the numeric FIM and the closed forms)
+    num = crlb.crlb_b_numeric(s, 1e-10, 0.1)
+    assert abs(num / crlb.tone_var_omega(48, 10.0) - 1.0) < 1e-6
+    assert abs(crlb.det_var_omega(48, 1e12, 10.0) / crlb.tone_var_omega(48, 10.0) - 1.0) < 1e-9
+    assert abs(crlb.stein_form_var_omega(48, 1e12, 10.0) / crlb.tone_var_omega(48, 10.0) - 1.0) < 1e-9
+    # equal SNR: unknown signal doubles the variance, factor (L+P)/(LP) = 2
+    assert crlb.crlb_b_numeric(s, 0.1, 0.1) / crlb.tone_var_omega(48, 10.0) == pytest.approx(2.0, rel=1e-9)
+
+
+def test_stein_form_has_a_cross_term_and_is_looser_at_low_snr():
+    r = 10 ** (-0.5)
+    assert crlb.stein_form_var_omega(100, r, r) / crlb.det_var_omega(100, r, r) == pytest.approx(1 + 1 / (2 * r), rel=1e-12)
+    assert crlb.stein_form_var_omega(100, 1000.0, 1000.0) / crlb.det_var_omega(100, 1000.0, 1000.0) == pytest.approx(1.0005, rel=1e-9)
+
+
+# ------------------------------------------------------------- Monte-Carlo efficiency (tools/experiments/mc_crlb.py, R = 2000)
+def _mc(n, snr_db, noisy, reps=2000):
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "experiments"))
+    import mc_crlb
+
+    err = mc_crlb.run(n, snr_db, noisy, reps)
+    return float(np.mean(err**2))
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("snr_db", [20.0, 25.0, 30.0])
+def test_ml_estimator_reaches_the_tone_bound_at_high_snr(snr_db):
+    n, reps = 2000, 2000
+    ratio = _mc(n, snr_db, "rx", reps) / crlb.tone_std_hz(FS, n, snr_db) ** 2
+    se = np.sqrt(2.0 / (reps - 1))                                          # sampling error of a variance estimate
+    assert abs(ratio - 1.0) < 3 * se + 0.01                                 # inside the confidence interval (fixed seeds)
+
+
+@pytest.mark.slow
+def test_factor_twelve_convention_would_be_rejected():
+    n, reps = 2000, 2000
+    v = _mc(n, 25.0, "rx", reps)
+    assert v / (np.sqrt(2.0) * crlb.tone_std_hz(FS, n, 25.0)) ** 2 < 1 - 5 * np.sqrt(2.0 / (reps - 1))
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("snr_db", [0.0, 5.0, 20.0, 30.0])
+def test_both_noisy_cross_correlation_follows_the_stein_form_not_the_deterministic_bound(snr_db):
+    n, reps = 2000, 2000
+    v = _mc(n, snr_db, "both", reps)
+    se = np.sqrt(2.0 / (reps - 1))
+    ratio_stein = v / crlb.stein_form_std_hz(FS, n, snr_db, snr_db) ** 2
+    ratio_det = v / crlb.det_std_hz(FS, n, snr_db, snr_db) ** 2
+    assert abs(ratio_stein - 1.0) < 3 * se + 0.01
+    assert ratio_det > 1 - 3 * se                                           # the true CRB is never beaten
+    if snr_db == 0.0:
+        assert ratio_det > 1.3                                              # clear gap to the deterministic bound at 0 dB

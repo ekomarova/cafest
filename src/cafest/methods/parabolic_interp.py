@@ -1,4 +1,4 @@
-"""parabolic-interp: fft-unpadded or fft-zeropad followed by 3-point parabolic interpolation of |A| around the peak."""
+"""parabolic-interp: fft-unpadded, fft-zeropad or czt followed by 3-point parabolic interpolation of |A| around the peak."""
 
 from __future__ import annotations
 
@@ -28,8 +28,8 @@ def parabolic_interp(s1, s2, grid, *, stages, base="fft-unpadded", k=1, **_):
             step = grid.fs / (k * n)
             f_hat = float(f[j] + d * step)
         return Result(f_hat, None, {"coarse_peak_hz": float(f[j]), "offset_bins": d, "bin_hz": step}, spec[inband])
-    if base == "fft-zeropad":
-        res = methods()["fft-zeropad"].fn(s1, s2, grid, stages=stages)
+    if base in ("fft-zeropad", "czt"):
+        res = methods()[base].fn(s1, s2, grid, stages=stages)
         with stages("post"):
             a = np.abs(res.caf)
             j = argmax_abs(res.caf)
@@ -39,4 +39,4 @@ def parabolic_interp(s1, s2, grid, *, stages, base="fft-unpadded", k=1, **_):
         res.f_hat = f_hat
         res.diagnostics.update(offset_bins=d, edge=edge)
         return res
-    raise ValueError("base must be 'fft-unpadded' or 'fft-zeropad'")
+    raise ValueError("base must be 'fft-unpadded', 'fft-zeropad' or 'czt'")
