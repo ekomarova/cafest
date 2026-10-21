@@ -7,4 +7,5 @@ from . import (  # noqa: F401
     filterbank_overlap_save,
     filterbank_scipy,
     parabolic_interp,
+    three_bin_interp,
 )
