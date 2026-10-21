@@ -48,10 +48,10 @@ def methods() -> dict[str, MethodInfo]:
 
 
 class Stages:
-    """Wall-clock time per stage: pre (before FFT), mid (between FFTs), post (peak / refinement)."""
+    """Wall-clock time per stage: pre (before FFT), fft (backend FFTs), mid (spectrum products), post (peak / refinement)."""
 
     def __init__(self) -> None:
-        self.t = {"pre": 0.0, "mid": 0.0, "post": 0.0}
+        self.t = {"pre": 0.0, "fft": 0.0, "mid": 0.0, "post": 0.0}
 
     @contextmanager
     def __call__(self, name: str):

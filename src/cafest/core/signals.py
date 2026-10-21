@@ -47,33 +47,44 @@ def _streams(seed) -> list[np.random.Generator]:
     return [np.random.default_rng(s) for s in ss.spawn(3)]
 
 
+PRE_SYMBOLS = 64  # symbols drawn before t = 0, so symbol k always has the same stream position for any delay
+
+
+def _draw(rng: np.random.Generator, high: int, size) -> np.ndarray:
+    return rng.integers(0, high, size)
+
+
 def envelope(spec: SignalSpec, t: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-    """Complex envelope S(t) including the carrier exp(j 2 pi f0 t), evaluated at arbitrary times t (s)."""
+    """Complex envelope S(t) including the carrier exp(j 2 pi f0 t), evaluated at arbitrary times t (s).
+
+    Symbol k covers [k*T, (k+1)*T); symbols k = -PRE_SYMBOLS .. kmax are drawn in order from rng,
+    hence S(t) does not depend on which times are requested (delay-consistent).
+    """
     mod = spec.modulation
     if mod not in BITS_PER_SYMBOL:
         raise ValueError(f"unknown modulation {mod!r}")
     T = BITS_PER_SYMBOL[mod] / spec.bitrate
     k = np.floor(t / T).astype(np.int64)
-    kmin, kmax = int(k.min()), int(k.max())
+    kmin, kmax = -PRE_SYMBOLS, int(k.max())
+    if int(k.min()) < kmin:
+        raise ValueError(f"requested time earlier than {PRE_SYMBOLS} symbols before t = 0")
     nsym = kmax - kmin + 1
     idx = k - kmin
     carrier = np.exp(2j * np.pi * spec.f0 * t)
     if mod == "msk":
-        b = rng.integers(0, 2, nsym) * 2 - 1
+        b = _draw(rng, 2, nsym) * 2 - 1
         csum = np.concatenate(([0], np.cumsum(b)[:-1]))      # phase accumulated before each symbol
         frac = t / T - k                                      # position inside the symbol, [0, 1)
         phase = 0.5 * np.pi * (csum[idx] + b[idx] * frac)     # h = 0.5: +-pi/2 per bit
         return carrier * np.exp(1j * phase)
     if mod == "psk2":
-        return carrier * (rng.integers(0, 2, nsym) * 2.0 - 1.0)[idx]
+        return carrier * (_draw(rng, 2, nsym) * 2.0 - 1.0)[idx]
     if mod == "psk4":
-        sym = rng.integers(0, 4, nsym)
-        ph = np.array([_PSK4_PHASE[int(s)] for s in range(4)])
+        sym = _draw(rng, 4, nsym)
+        ph = np.array([_PSK4_PHASE[int(v)] for v in range(4)])
         return carrier * np.exp(1j * ph[sym])[idx]
-    # qam16
-    re = _QAM_LEVELS[rng.integers(0, 4, nsym)]
-    im = _QAM_LEVELS[rng.integers(0, 4, nsym)]
-    return carrier * (re + 1j * im)[idx]
+    lv = _QAM_LEVELS[_draw(rng, 4, (nsym, 2))]               # qam16: one draw of (nsym, 2) levels
+    return carrier * (lv[:, 0] + 1j * lv[:, 1])[idx]
 
 
 def _noise(rng: np.random.Generator, n: int, var: float) -> np.ndarray:

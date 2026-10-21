@@ -98,4 +98,4 @@ def test_estimate_diagnostics():
     d = r.diagnostics
     assert d["implementation"] == "library" and d["backend_counts"]["fft_calls"] == 1
     assert d["backend_counts"]["fft_lengths"] == [(600_000, 1, "fwd")]
-    assert set(d["stage_time"]) == {"pre", "mid", "post"} and r.caf is None
+    assert set(d["stage_time"]) == {"pre", "fft", "mid", "post"} and r.caf is None

@@ -17,7 +17,7 @@ def fft_zeropad(s1, s2, grid, *, stages, **_):
         raise ValueError(f"signal length {n} exceeds fs/df = {nfft}: padding cannot reach the requested step")
     with stages("pre"):
         p = s2 * np.conj(s1)                    # A(f) = sum_k s2[k] conj(s1[k]) exp(-j 2 pi f k / fs)
-    with stages("mid"):
+    with stages("fft"):
         spec = backend.fft(p, n=nfft)
     with stages("post"):
         caf = spec[grid.bin_indices()]
