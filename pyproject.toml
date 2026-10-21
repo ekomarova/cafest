@@ -1,0 +1,28 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "pybind11>=2.13"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "cafest"
+version = "0.1.0"
+description = "Frequency-shift (Doppler) estimation from the cross-ambiguity function: methods, CRLB, signals"
+requires-python = ">=3.12,<3.14"
+dependencies = ["numpy", "scipy", "pyyaml"]
+
+[project.optional-dependencies]
+validation = ["spectrum"]
+
+[dependency-groups]
+dev = ["pytest", "pyperf", "cmake", "ninja", "pybind11", "scikit-build-core"]
+
+[tool.scikit-build]
+wheel.packages = ["src/cafest"]
+cmake.build-type = "Release"
+cmake.args = ["--preset=macos-arm64-release"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "sanity: fast acceptance tests (part 1b)",
+  "slow: long-running tests",
+]
