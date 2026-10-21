@@ -1,0 +1,105 @@
+"""block-decim: block-decimated cross-ambiguity function (published method, implemented from its description).
+
+Source: Loginov et al. 2013 [1] (eq. 5-12), after Stein 1981 [10] and Auslander (as cited in [1]); references are numbered
+as in docs/OVERVIEW.md. The implementation follows the algorithm description:
+  r_n[k] = rx[k+n] conj(ref[k])                       (sign convention: the peak is at +shift)
+  rn[l]  = sum_{j<d} r_n[l d + j],  l = 0..L-1, L = floor(M/d)      (non-overlapping blocks, rectangular window)
+  Q(n,m) = FFT_{L'}{rn[l]}, zero padded to L' = fs/(d*df) so the bins fall on the grid (like fft-zeropad, but after decimation).
+All lags at once (eq. 9-10 of [1]): S0 = conj(ref) cut into L rows of d samples; for every offset rho = 0..d-1 the
+products P = S0 @ X_rho^T (X_rho = rx cut into blocks starting at rho) hold rn for the lags n = q d + rho on their
+diagonals q; diagonals are gathered into rows and transformed by one batched FFT (eq. 12). Only the band of P that the
+lag window needs is computed, in row blocks sized from the memory budget. The approximation exp(-j 2 pi f j/fs) ~ 1 inside
+a block needs |df| d / fs << 1 (sinc loss sin(pi f d/fs) / (d sin(pi f/fs))); the band must lie inside +-fs/(2d).
+d = 1 is the exact CAF.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from ..core import backend
+from ..core.api import PACKAGE, Result, register
+from ..core.peak import argmax_abs_2d
+from . import common
+
+
+def _diag_shift(q: int) -> int:
+    """Diagonal of P that holds lag block q (hook for mutation tests)."""
+    return q
+
+
+def caf_blockdecim(ref, rx, grid, d, lags, mem_budget_mb=256.0, row_block=None, stages=None):
+    m, nx = ref.shape[0], rx.shape[0]
+    lo, hi = common.check_lags(lags, m, nx)
+    d = int(d)
+    if d < 1 or m // d < 1:
+        raise ValueError("d must satisfy 1 <= d <= len(ref)")
+    n_blocks = m // d
+    lp = grid.fs / (d * grid.df)
+    if abs(lp - round(lp)) > 1e-9:
+        raise ValueError(f"fs/(d*df) = {lp} is not an integer: zero padding cannot hit the grid")
+    lp = int(round(lp))
+    if lp < n_blocks:
+        raise ValueError(f"fs/(d*df) = {lp} < L = {n_blocks}: df is coarser than the decimated resolution")
+    nyq = grid.fs / (2.0 * d)
+    if max(abs(grid.f_min), abs(grid.f_max)) > nyq + 1e-9:
+        raise ValueError(f"band exceeds +-fs/(2d) = {nyq} Hz: aliasing after decimation")
+    q0 = grid.f_min / grid.df
+    if abs(q0 - round(q0)) > 1e-9:
+        raise ValueError("f_min must be a multiple of df")
+    band = (int(round(q0)) + np.arange(grid.n_points)) % lp
+    tick = lambda name: common.stage(stages, name)
+
+    left = max(0, -lo)
+    s_lo, s_hi = lo + left, hi + left                               # shifts into the padded rx, >= 0
+    need = ((s_hi // d) + n_blocks + 1) * d + d
+    right = max(0, need - (left + nx))
+    n_lags = hi - lo + 1
+    caf = np.empty((n_lags, grid.n_points), dtype=backend.DTYPE)
+    with tick("pre"):
+        xp = np.concatenate([np.zeros(left, backend.DTYPE), rx, np.zeros(right, backend.DTYPE)])
+        c0 = np.ascontiguousarray(common.conj_ref(ref)[: n_blocks * d].reshape(n_blocks, d))   # S0
+    max_p_bytes = 0
+    for rho in range(d):
+        q_lo = -((rho - s_lo) // d)                                  # ceil((s_lo - rho) / d)
+        q_hi = (s_hi - rho) // d
+        if q_hi < q_lo:
+            continue
+        qs = np.arange(q_lo, q_hi + 1)
+        nq = qs.shape[0]
+        span = q_hi - q_lo
+        budget_elems = mem_budget_mb * 1024 * 1024 / (2 * 16)
+        lc = row_block or max(1, int((-span + np.sqrt(span * span + 4.0 * budget_elems)) / 2.0))
+        lc = min(lc, n_blocks)
+        with tick("pre"):
+            xb = xp[rho : rho + (q_hi + n_blocks) * d].reshape(q_hi + n_blocks, d)       # X_rho blocks b = 0 .. q_hi+L-1
+            rn = np.empty((nq, n_blocks), dtype=backend.DTYPE)
+        for l0 in range(0, n_blocks, lc):
+            l1 = min(n_blocks, l0 + lc)
+            with tick("mid"):
+                xc = xb[l0 + q_lo : l1 + q_hi]                      # columns b in [l0 + q_lo, l1 - 1 + q_hi]
+                p = backend.matmul(c0[l0:l1], np.ascontiguousarray(xc.T))        # (l1-l0, width)
+                max_p_bytes = max(max_p_bytes, p.nbytes)
+                ll = np.arange(l1 - l0)
+                cols = ll[None, :] + (_diag_shift(qs) - q_lo)[:, None]
+                rn[:, l0:l1] = p[ll[None, :], cols]                # gather diagonals q into rows
+        t_rows = qs * d + rho - left - lo                           # output rows of these lags
+        step = common.lags_per_chunk(lp, mem_budget_mb)
+        for r0 in range(0, nq, step):
+            r1 = min(nq, r0 + step)
+            with tick("fft"):
+                spec = backend.fft(rn[r0:r1], n=lp, axis=1)
+            with tick("post"):
+                caf[t_rows[r0:r1]] = spec[:, band]
+    return caf, {"d": d, "L": n_blocks, "Lp": lp, "row_block_max": None, "p_matrix_bytes_max": int(max_p_bytes),
+                 "alias_limit_hz": nyq}
+
+
+@register("block-decim", PACKAGE, "block-decimated CAF with matrix product (Loginov et al. 2013 [1]); d = 1 is the exact CAF", modes=("A", "B"))
+def block_decim(s1, s2, grid, *, stages, d=8, lags=None, mem_budget_mb=256.0, row_block=None, **_):
+    mode_b = lags is not None
+    caf2d, plan = caf_blockdecim(s1, s2, grid, d, lags if mode_b else (0, 0), mem_budget_mb, row_block, stages)
+    freqs = grid.freqs()
+    with stages("post"):
+        i, j = argmax_abs_2d(caf2d)
+    return Result(float(freqs[j]), float(lags[0] + i) if mode_b else None, plan, caf2d if mode_b else caf2d[0])

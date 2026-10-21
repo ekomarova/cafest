@@ -1,6 +1,7 @@
 """Importing this package registers all methods."""
 
 from . import (  # noqa: F401
+    block_decim,
     chirp_z,
     fft_unpadded,
     fft_zeropad,
