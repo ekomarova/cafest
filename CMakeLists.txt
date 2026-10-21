@@ -8,3 +8,7 @@ find_package(pybind11 CONFIG REQUIRED)
 pybind11_add_module(_probe MODULE src/cpp/probe.cpp)
 target_compile_options(_probe PRIVATE -Wall -Wextra -Wpedantic)
 install(TARGETS _probe LIBRARY DESTINATION cafest)
+
+pybind11_add_module(_bank MODULE src/cpp/bank.cpp)
+target_compile_options(_bank PRIVATE -Wall -Wextra -Wpedantic)
+install(TARGETS _bank LIBRARY DESTINATION cafest)

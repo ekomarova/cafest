@@ -2,6 +2,7 @@
 
 from .core.api import Result, estimate  # noqa: F401
 from .core.api import methods as list_methods  # noqa: F401
+from .core.buildinfo import build_info  # noqa: F401
 from .core.grid import GridSpec  # noqa: F401
 from . import methods as _methods  # noqa: F401  (registers all methods)
 

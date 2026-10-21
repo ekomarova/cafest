@@ -72,6 +72,7 @@ def estimate(method: str, s1, s2, grid: GridSpec, *, mode: str = "A", keep_caf: 
     if mode != "A":
         raise NotImplementedError("mode B is planned for a later stage")
     info = _REGISTRY[method]
+    copied = any(not (isinstance(x, np.ndarray) and x.dtype == backend.DTYPE and x.flags.c_contiguous) for x in (s1, s2))
     s1 = backend.as_c128(s1)
     s2 = backend.as_c128(s2)
     if s1.shape != s2.shape or s1.ndim != 1:
@@ -84,6 +85,7 @@ def estimate(method: str, s1, s2, grid: GridSpec, *, mode: str = "A", keep_caf: 
         stage_time=dict(stages.t),
         backend_counts=backend.counters.snapshot(),
         mode=mode,
+        input_copied=copied,   # True: input was converted/copied to complex128 C-contiguous
     )
     if not keep_caf:
         res.caf = None

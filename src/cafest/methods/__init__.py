@@ -1,5 +1,10 @@
 """Importing this package registers all methods."""
 
 from . import (  # noqa: F401
+    chirp_z,
+    fft_unpadded,
     fft_zeropad,
+    filterbank_overlap_save,
+    filterbank_scipy,
+    parabolic_interp,
 )
