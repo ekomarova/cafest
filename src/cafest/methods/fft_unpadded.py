@@ -13,6 +13,8 @@ import numpy as np
 from ..core import backend
 from ..core.api import LIBRARY, Result, register
 from ..core.grid import coarse_freqs
+from ..core.peak import argmax_abs_2d
+from . import common
 
 
 def fft_unpadded_spectrum(s1, s2, fs, k, stages):
@@ -28,12 +30,46 @@ def fft_unpadded_spectrum(s1, s2, fs, k, stages):
     return spec, coarse_freqs(n, fs / k)
 
 
-@register("fft-unpadded", LIBRARY, "FFT without zero padding, K-window averaging of the product")
-def fft_unpadded(s1, s2, grid, *, stages, k=1, **_):
-    spec, f = fft_unpadded_spectrum(s1, s2, grid.fs, int(k), stages)
+def _inband(f, grid):
+    idx = np.flatnonzero((f >= grid.f_min - 1e-9) & (f <= grid.f_max + 1e-9))
+    if idx.size == 0:
+        raise ValueError("no FFT bin inside [f_min, f_max]")
+    return idx
+
+
+def _fft_unpadded_lags(s1, s2, grid, k, lags, stages, mem_budget_mb):
+    """Mode B: unpadded spectra of the K-block sums for every lag; only the in-band bins are stored."""
+    m = s1.shape[0]
+    n = m // k
+    if n < 2:
+        raise ValueError("K too large for the signal length")
+    f = coarse_freqs(n, grid.fs / k)
+    band = _inband(f, grid)
+    lo, hi = lags
+    out = np.empty((hi - lo + 1, band.size), dtype=backend.DTYPE)
+    step = common.lags_per_chunk(m, mem_budget_mb)
+    for c0 in range(lo, hi + 1, step):
+        c1 = min(hi, c0 + step - 1)
+        with stages("pre"):
+            p = common.lag_products(s1, s2, (c0, c1))
+            r = p[:, : n * k].reshape(c1 - c0 + 1, n, k).sum(axis=2)
+        with stages("fft"):
+            spec = backend.fft(r, axis=1)
+        with stages("post"):
+            out[c0 - lo : c1 - lo + 1] = spec[:, band]
+    return out, f[band], n
+
+
+@register("fft-unpadded", LIBRARY, "FFT without zero padding, K-window averaging of the product", modes=("A", "B"))
+def fft_unpadded(s1, s2, grid, *, stages, k=1, lags=None, mem_budget_mb=256.0, **_):
+    k = int(k)
+    if lags is not None:
+        caf, fb, n = _fft_unpadded_lags(s1, s2, grid, k, lags, stages, mem_budget_mb)
+        with stages("post"):
+            i, j = argmax_abs_2d(caf)
+        return Result(float(fb[j]), float(lags[0] + i), {"bin_hz": grid.fs / (k * n), "freqs": fb, "K": k}, caf)
+    spec, f = fft_unpadded_spectrum(s1, s2, grid.fs, k, stages)
     with stages("post"):
-        inband = np.flatnonzero((f >= grid.f_min - 1e-9) & (f <= grid.f_max + 1e-9))
-        if inband.size == 0:
-            raise ValueError("no FFT bin inside [f_min, f_max]")
+        inband = _inband(f, grid)
         j = inband[int(np.argmax(np.abs(spec[inband])))]
-    return Result(float(f[j]), None, {"bin_hz": grid.fs / (k * spec.shape[0]), "freqs": f[inband], "K": int(k)}, spec[inband])
+    return Result(float(f[j]), None, {"bin_hz": grid.fs / (k * spec.shape[0]), "freqs": f[inband], "K": k}, spec[inband])

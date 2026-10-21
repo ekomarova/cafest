@@ -80,3 +80,19 @@ class _Null:
 def stage(stages, name):
     """Stage timer context, or a no-op when no timer is given."""
     return stages(name) if stages is not None else _Null()
+
+
+def lag_products(ref: np.ndarray, rx: np.ndarray, lags: tuple[int, int]) -> np.ndarray:
+    """P[t, k] = rx[k + lag_t] * conj(ref[k]) for lag_t = lags[0] + t, rx zero-extended outside [0, Nx). Shape (n_lags, M)."""
+    m, nx = ref.shape[0], rx.shape[0]
+    lo, hi = check_lags(lags, m, nx)
+    left = max(0, -lo)                                    # zeros needed before rx[0]
+    right = max(0, hi + m - nx)                           # zeros needed after rx[Nx-1]
+    xp = np.concatenate([np.zeros(left, backend.DTYPE), rx, np.zeros(right, backend.DTYPE)])
+    win = np.lib.stride_tricks.sliding_window_view(xp, m)  # win[j] = xp[j : j + m]
+    return win[lo + left : hi + left + 1] * conj_ref(ref)[None, :]
+
+
+def lags_per_chunk(width: int, budget_mb: float, copies: int = 3) -> int:
+    """How many lags fit in the memory budget when each lag needs `copies` complex128 rows of `width` elements."""
+    return max(1, int(budget_mb * 1024 * 1024 // (copies * 16 * max(width, 1))))

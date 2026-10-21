@@ -34,7 +34,7 @@ def logparabola_offset(rm: complex, r0: complex, rp: complex) -> float:
     return 0.0 if den == 0.0 else float(0.5 * (lm - lp) / den)
 
 
-@register("three-bin-interp", PACKAGE, "three-bin interpolation (Jacobsen / Candan / log-parabola) on the unpadded fft-unpadded spectrum")
+@register("three-bin-interp", PACKAGE, "three-bin interpolation (Jacobsen / Candan / log-parabola) on the unpadded fft-unpadded spectrum (mode B: coarse fft-unpadded over lags, then this)", refine=True)
 def three_bin_interp(s1, s2, grid, *, stages, variant="candan", k=1, **_):
     if variant not in VARIANTS:
         raise ValueError(f"variant must be one of {VARIANTS}")

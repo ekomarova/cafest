@@ -15,7 +15,7 @@ def parabolic_offset(ym: float, y0: float, yp: float) -> float:
     return 0.0 if den == 0.0 else 0.5 * (ym - yp) / den
 
 
-@register("parabolic-interp", PACKAGE, "parabolic interpolation of |A| around the peak of fft-unpadded or fft-zeropad")
+@register("parabolic-interp", PACKAGE, "parabolic interpolation of |A| around the peak of fft-unpadded, fft-zeropad or czt (mode B: coarse fft-unpadded over lags, then this)", refine=True)
 def parabolic_interp(s1, s2, grid, *, stages, base="fft-unpadded", k=1, **_):
     if base == "fft-unpadded":
         spec, f = fft_unpadded_spectrum(s1, s2, grid.fs, int(k), stages)

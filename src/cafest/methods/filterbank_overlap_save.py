@@ -11,7 +11,7 @@ import numpy as np
 
 from ..core import backend
 from ..core.api import PACKAGE, Result, register
-from ..core.peak import argmax_abs
+from ..core.peak import argmax_abs, argmax_abs_2d
 from . import common
 
 
@@ -63,9 +63,15 @@ def caf_filterbank_os(ref, rx, freqs, fs, lags=(0, 0), c=2, mem_budget_mb=256.0,
     return out, {"nfft": nfft, "step": step, "n_blocks": len(blocks), "filters_per_chunk": fc, "c": c}
 
 
-@register("filterbank-overlap-save", PACKAGE, "filter bank + overlap-save convolution (thesis sec. 6.3), mode A uses lag 0")
-def filterbank_overlap_save(s1, s2, grid, *, stages, c=2, mem_budget_mb=256.0, nfft=None, **_):
+@register("filterbank-overlap-save", PACKAGE, "filter bank + overlap-save convolution; mode A = lag 0 (accuracy only)",
+          modes=("A", "B"))
+def filterbank_overlap_save(s1, s2, grid, *, stages, c=2, mem_budget_mb=256.0, nfft=None, lags=None, **_):
     freqs = grid.freqs()
+    if lags is not None:
+        caf2d, plan = caf_filterbank_os(s1, s2, freqs, grid.fs, lags, c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft)
+        with stages("post"):
+            i, j = argmax_abs_2d(caf2d)
+        return Result(float(freqs[j]), float(lags[0] + i), plan, caf2d)
     caf2d, plan = caf_filterbank_os(s1, s2, freqs, grid.fs, (0, 0), c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft)
     with stages("post"):
         caf = caf2d[0]
