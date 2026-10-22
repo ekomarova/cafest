@@ -89,6 +89,17 @@ With decimation `d` the FFT of the block sums has `L' = fs/(d*df)` points. The g
 
 The peak is attenuated by `sin(pi f d/fs) / (d sin(pi f/fs))` at the frequency `f` of the tone, so large `d` suits only small shifts.
 
+## Known behaviours
+
+Properties of the methods found in the sanity tests (`tests/sanity/`). None of them is a defect; they matter when choosing parameters.
+
+- **Lag bias of the plain CAF (mode B).** The CAF is the plain sum over the overlap of `s1` and zero-extended `s2`. A lag with a longer overlap adds terms, so for short, strongly oversampled signals (MSK at 62.5 samples per bit, N = 2000) the maximum can fall one sample towards lag 0: for a delay of 7, `tau_hat` was 6. PSK2 does not show it. It disappears when `s2` is long enough that the whole of `s1` overlaps at every lag in the window.
+- **Refiners pick the lag with the unpadded coarse stage.** For MSK with a shift between FFT bins the lag curve of that stage is flat (0.65% over 2 samples at 26 samples per bit) and scalloping moves its maximum: `tau_hat` can be 2 samples off, and the refined frequency is then taken at that lag. The grid methods (`fft-zeropad`, `czt`, `filterbank-*`, `block-decim`) find the lag from the fine grid.
+- **`parabolic-interp` on the unpadded spectrum** is biased: up to 0.234 bin without noise (rectangular window). On a fine grid (`fft-zeropad`/`czt` base, step much smaller than the main lobe) the bias is negligible.
+- **`three-bin-interp`:** `jacobsen` and `candan` assume a tone that fills the whole frame; their error is below 5e-6 bin then, but about 0.006 bin when the tone covers 96% of the frame and 0.14 bin at 75%. `logparabola` is exact only for a Gaussian peak: on a rectangular-window spectrum it is biased by up to 0.166 bin, and on a tone exactly on a bin it divides rounding noise (offset up to 0.01 bin).
+- **`capon-burg`, `capon-sample`, `music`** use the autocorrelation of one record. Two tones half a resolution cell apart (0.5 fs/N) are not resolved at N = 256, 30 dB (orders 24-128); with the exact covariance `music` would resolve them.
+- **`signals.generate(spec, seed)`:** pass an int or a list as `seed`. A `SeedSequence` object is advanced by the call, so reusing one object gives different symbols.
+
 ## Errors
 
 An unknown method raises `KeyError`. Wrong shapes, lags outside `[-(M-1), N-1]` and grids that a method cannot use (for example `fs/df` not an integer for `fft-zeropad`, `fs/(d*df)` not an integer or a band beyond `fs/(2d)` for `block-decim`) raise `ValueError`.
