@@ -114,4 +114,4 @@ pytest                 # about 15 s; the tests marked slow are the Monte-Carlo o
 
 - `capon-burg` divides by the prediction-error power, so a noise-free pure tone gives a divide-by-zero warning; finite SNR is assumed.
 - `capon-sample` and `music` with the order `p = 0.05 N` cost about `p^2 * F` operations (a few seconds per call at `N = 10000`, `F = 12001`).
-- `fft-zeropad` and `block-decim` need `fs/df` to be an integer.
+- `fft-zeropad` needs `fs/df` to be an integer; `block-decim` needs `fs/(d*df)` to be an integer, `df` not coarser than the decimated resolution, and a band inside `+-fs/(2d)` (see `docs/API.md`).

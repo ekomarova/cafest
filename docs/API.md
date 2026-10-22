@@ -56,7 +56,7 @@ Inputs are converted to `complex128`. Sign convention: `A(tau, f) = sum_k s2[k +
 | `czt` | chirp z-transform on the grid band | A, B | |
 | `filterbank-overlap-save` | filter bank + overlap-save convolution | A, B | `c`: section length factor (default 2) |
 | `filterbank-scipy` | filter bank + `scipy.signal.oaconvolve` | A, B | |
-| `block-decim` | block-decimated CAF (Loginov et al., 2013) | A, B | `d`: decimation (default 8, `d=1` is the exact CAF) |
+| `block-decim` | block-decimated CAF (Loginov et al., 2013); grid rules below | A, B | `d`: decimation (default 8, `d=1` is the exact CAF) |
 | `parabolic-interp` | parabolic interpolation of the peak of a coarse method | A (B: two-stage) | `base`: `fft-unpadded`, `fft-zeropad` or `czt` |
 | `three-bin-interp` | three-bin interpolation of the unpadded spectrum | A (B: two-stage) | `variant`: `jacobsen`, `candan`, `logparabola` |
 | `hierarchical` | coarse search, then a fine search in a narrow band | A (B: two-stage) | `coarse`, `fine`, `halfwidth_hz`, `step_hz` |
@@ -78,6 +78,17 @@ The first six methods give the CAF on the grid, so their accuracy is limited by 
 - `cafest.core.backend.configure(workers=N)`: number of FFT threads.
 - `cafest.build_info()`, `cafest.run_metadata()`: build type, library versions, platform; for recording with experiment results.
 
+## Grid rules of `block-decim`
+
+With decimation `d` the FFT of the block sums has `L' = fs/(d*df)` points. The grid must satisfy:
+
+- `fs/(d*df)` is an integer (not `fs/df`);
+- `fs/(d*df) >= floor(len(s1)/d)`: `df` is not coarser than the decimated resolution;
+- `f_min` is a multiple of `df`;
+- the whole band lies inside `[-fs/(2d), fs/(2d)]`, otherwise the method refuses it (aliasing after decimation).
+
+The peak is attenuated by `sin(pi f d/fs) / (d sin(pi f/fs))` at the frequency `f` of the tone, so large `d` suits only small shifts.
+
 ## Errors
 
-An unknown method raises `KeyError`. Wrong shapes, lags outside `[-(M-1), N-1]` and grids that a method cannot use (for example `fs/df` not an integer for `fft-zeropad`) raise `ValueError`.
+An unknown method raises `KeyError`. Wrong shapes, lags outside `[-(M-1), N-1]` and grids that a method cannot use (for example `fs/df` not an integer for `fft-zeropad`, `fs/(d*df)` not an integer or a band beyond `fs/(2d)` for `block-decim`) raise `ValueError`.
