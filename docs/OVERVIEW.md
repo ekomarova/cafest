@@ -25,7 +25,7 @@ Given a reference signal `ref` and a received signal `rx` that is a shifted, noi
 | `block-decim` | Published [1] | block sums, FFT of the sums, matrix product for all lags | FFT, matrix product |
 | `parabolic-interp` | Classical: parabola through three points | the parabola | the coarse spectrum (`fft-unpadded`, `fft-zeropad` or `czt`) |
 | `three-bin-interp` | Published [4, 5]: Jacobsen, Candan and log-parabola formulas | the formulas | the coarse spectrum (`fft-unpadded`) |
-| `hierarchical` | Published idea [6]: coarse search, then a fine search in a narrow band | the two-stage logic | the two stages are other methods of this table |
+| `hierarchical` | Two-stage search (coarse, then a fine search in a narrow band); related published work: [6] | the two-stage logic | the two stages are other methods of this table |
 | `capon-burg` | Classical: Capon spectrum [2] with a Burg autoregressive model [8, 9] | Burg model, Capon spectrum | linear algebra (`scipy.linalg`) |
 | `capon-sample` | Classical: Capon spectrum [2] from the sample autocorrelation matrix | Capon spectrum | linear algebra (`scipy.linalg`) |
 | `music` | Classical: MUSIC [3] | noise-subspace selection, MUSIC spectrum | SVD or eigendecomposition (`scipy.linalg`) |
@@ -34,15 +34,15 @@ Given a reference signal `ref` and a received signal `rx` that is a shifted, noi
 
 ### References
 
-1. A. Loginov, P. Marychev, I. Morozov, M. Fidelman, *Izv. vuzov. Povolzhsky region, Tech. sci.*, 2013, No. 3 (27), pp. 62-74 (block decimation of the cross-ambiguity function).
-2. J. Capon, "High-resolution frequency-wavenumber spectrum analysis", *Proc. IEEE* 57(8), 1969.
-3. R. Schmidt, "Multiple emitter location and signal parameter estimation", *IEEE Trans. Antennas Propag.* 34(3), 1986.
-4. E. Jacobsen, P. Kootsookos, "Fast, accurate frequency estimators", *IEEE Signal Process. Mag.* 24(3), 2007.
-5. C. Candan, "A method for fine resolution frequency estimation from three DFT samples", *IEEE Signal Process. Lett.* 18(6), 2011.
-6. Grin, Ershov, Morozov, *Izv. vuzov. Radiofizika*, 2019 (two-stage search with refinement at a fixed lag).
-7. L. Rabiner, R. Schafer, C. Rader, "The chirp z-transform algorithm and its application", *Bell Syst. Tech. J.* 48(5), 1969.
-8. J. Burg, "Maximum entropy spectral analysis", 37th Meeting of the Society of Exploration Geophysicists, 1967.
-9. B. Musicus, "Fast MLM power spectrum estimation from uniformly spaced correlations", *IEEE Trans. Acoust., Speech, Signal Process.* 33(5), 1985.
+1. A. A. Loginov, D. S. Marychev, O. A. Morozov, V. R. Fidelman, "Algorithm for computing the ambiguity function in the problem of simultaneous estimation of time-frequency characteristics of signals" (in Russian), *Izv. vuzov. Povolzhsky region. Tech. sci.*, 2013, No. 3 (27), pp. 62-73.
+2. J. Capon, "High-resolution frequency-wavenumber spectrum analysis", *Proc. IEEE* 57(8), 1969, pp. 1408-1418.
+3. R. O. Schmidt, "Multiple emitter location and signal parameter estimation", *IEEE Trans. Antennas Propag.* 34(3), 1986, pp. 276-280.
+4. E. Jacobsen, P. Kootsookos, "Fast, accurate frequency estimators", *IEEE Signal Process. Mag.* 24(3), 2007, pp. 123-125.
+5. C. Candan, "A method for fine resolution frequency estimation from three DFT samples", *IEEE Signal Process. Lett.* 18(6), 2011, pp. 351-354, doi:10.1109/LSP.2011.2136378.
+6. I. V. Grin, R. A. Ershov, O. A. Morozov, "A modified algorithm for computing the ambiguity function in the problem of estimating the mutual time delays of wideband signals" (in Russian), *Izv. vuzov. Radiofizika* 62(10), 2019, pp. 779-786.
+7. L. R. Rabiner, R. W. Schafer, C. M. Rader, "The chirp z-transform algorithm and its application", *Bell Syst. Tech. J.* 48(5), 1969, pp. 1249-1292.
+8. J. P. Burg, "Maximum entropy spectral analysis", 37th Annual International Meeting of the Society of Exploration Geophysicists, Oklahoma City, 1967.
+9. B. R. Musicus, "Fast MLM power spectrum estimation from uniformly spaced correlations", *IEEE Trans. Acoust., Speech, Signal Process.* ASSP-33, 1985, pp. 1333-1335, doi:10.1109/TASSP.1985.1164696.
 
 ## How test data is generated
 
