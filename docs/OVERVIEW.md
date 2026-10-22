@@ -18,7 +18,7 @@ Given a reference signal `ref` and a received signal `rx` that is a shifted, noi
 
 | method | origin | implemented here | libraries |
 |---|---|---|---|
-| `filterbank-overlap-save` | **Author's** implementation of the filter-bank CAF (a known approach, see [1] and the works cited there); the evaluation by sectioned (overlap-save) convolution was not found in the literature checked | the filter bank (C++), splitting into overlapping sections, combining the results | FFT (`scipy.fft`) |
+| `filterbank-overlap-save` | **Author's** implementation of the filter-bank CAF (a known approach, see [1] and the works cited there); the evaluation by sectioned (overlap-save) convolution, with the section spectra computed once and shared by all filters, was not found in the sources checked (see Related software) | the filter bank (C++), splitting into overlapping sections, combining the results | FFT (`scipy.fft`) |
 | `filterbank-scipy` | **Author's** implementation of the same filter-bank CAF, with a ready-made convolution | the filter bank (C++) | convolution (`scipy.signal.oaconvolve`, overlap-add) |
 | `fft-unpadded` | Classical: spectrum of the product `rx * conj(ref)` | optional summation of the product over consecutive blocks of `k` samples (`k = 1`: none) | FFT (`scipy.fft`) |
 | `fft-zeropad` | Standard: FFT with zero padding to the grid step | | the whole method (`scipy.fft`) |
@@ -58,6 +58,15 @@ Notes:
 14. T. Cokelaer, J. Hasch, "'Spectrum': Spectral analysis in Python", *J. Open Source Softw.* 2(18), 348, 2017, doi:10.21105/joss.00348.
 15. P. Virtanen et al., "SciPy 1.0: fundamental algorithms for scientific computing in Python", *Nat. Methods* 17, 2020, pp. 261-272.
 16. C. R. Harris et al., "Array programming with NumPy", *Nature* 585, 2020, pp. 357-362.
+
+### Related software
+
+Open-source programs that compute a cross-ambiguity function (CAF) or a similar delay-Doppler surface were surveyed in October 2026 on GitHub; the survey is not exhaustive. None of them compares several CAF-based frequency-shift estimators on accuracy and speed, and none combines them with interpolation, Capon or MUSIC refinement of the peak.
+
+- [GNSS-SDR](https://github.com/gnss-sdr/gnss-sdr): the acquisition stage (parallel code-phase search) is a CAF over Doppler and code phase. For every Doppler bin the input is multiplied by a complex exponential, transformed, multiplied by the spectrum of the local replica and transformed back.
+- [pyapril](https://github.com/pyapril/pyapril): passive-radar detectors in Python: time-domain correlation, frequency-domain correlation with the Doppler shift applied as a shift of the reference spectrum, and a block-wise correlation followed by an FFT across the blocks.
+- [caf_cookoff](https://github.com/Teque5/caf_cookoff): speed comparison of a filter-bank CAF implemented in Python, Rust and Go.
+- [Spectrum](https://github.com/cokelaer/spectrum): Capon and MUSIC spectra [14]; used here for cross-checking.
 
 ## How test data is generated
 
