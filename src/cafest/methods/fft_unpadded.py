@@ -1,7 +1,7 @@
 """fft-unpadded: spectrum of the product rx * conj(ref), computed without zero padding.
 
 The product is first summed over consecutive blocks of K samples (K = 1: no summing), which shortens it to N // K points
-and averages the noise; its FFT then has bins of width fs / N (for K = 1). The FFT is a library call,
+and raises the SNR of a coherent tone (the tone adds up, the noise does not); its FFT then has bins of width fs / N (for K = 1). The FFT is a library call,
 the block sum is written here. The frequency resolution is coarse, so this method is the starting point for
 the refinement methods.
 """
@@ -60,7 +60,7 @@ def _fft_unpadded_lags(s1, s2, grid, k, lags, stages, mem_budget_mb):
     return out, f[band], n
 
 
-@register("fft-unpadded", LIBRARY, "FFT without zero padding, K-window averaging of the product", modes=("A", "B"))
+@register("fft-unpadded", LIBRARY, "FFT without zero padding, K-block summation of the product", modes=("A", "B"))
 def fft_unpadded(s1, s2, grid, *, stages, k=1, lags=None, mem_budget_mb=256.0, **_):
     k = int(k)
     if lags is not None:
