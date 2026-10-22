@@ -52,6 +52,7 @@ print(cafest.estimate("hierarchical", pair.ref, pair.rx, grid).f_hat)  # 2345.54
 
 - [docs/OVERVIEW.md](docs/OVERVIEW.md): how the package works, which methods are implemented here and which use SciPy, how test data is generated, related software, references.
 - [docs/API.md](docs/API.md): full description of `estimate`, `Result` and the method parameters.
+- [tests/sanity/README.md](tests/sanity/README.md): quick acceptance tests with known answers (`pytest -m sanity`), what they check and how to read them.
 
 ## License
 
