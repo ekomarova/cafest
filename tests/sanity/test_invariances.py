@@ -28,7 +28,7 @@ def test_common_phase_does_not_change_the_estimate(m, phi):
     s1, s2 = _base(m)
     f0 = run(m, s1, s2, G).f_hat
     f1 = run(m, s1, s2 * np.exp(1j * phi), G).f_hat
-    record("T06a", f"{m.id}@{phi}", abs(f1 - f0))
+    record("phase-invariance", f"{m.id}@{phi}", abs(f1 - f0))
     assert abs(f1 - f0) <= _tol(m)
 
 
@@ -38,7 +38,7 @@ def test_amplitude_scale_does_not_change_the_estimate(m, a):
     s1, s2 = _base(m)
     f0 = run(m, s1, s2, G).f_hat
     f1 = run(m, s1, a * s2, G).f_hat
-    record("T06b", f"{m.id}@{a}", abs(f1 - f0))
+    record("amplitude-invariance", f"{m.id}@{a}", abs(f1 - f0))
     assert abs(f1 - f0) <= _tol(m)
 
 
@@ -50,7 +50,7 @@ def test_swapping_the_signals_flips_delay_and_shift(m):
     assert r.tau_hat == 37 and rs.tau_hat == -37
     s1, s2 = _base(m)
     f, fs_ = run(m, s1, s2, G).f_hat, run(m, s2, s1, G).f_hat
-    record("T06c", m.id, abs(f + fs_))
+    record("swap-symmetry", m.id, abs(f + fs_))
     assert abs(f + fs_) <= _tol(m)
 
 
@@ -62,7 +62,7 @@ def test_conjugating_both_signals_flips_the_shift_only(m):
     assert rc.tau_hat == r.tau_hat == 37
     s1, s2 = _base(m)
     f, fc = run(m, s1, s2, G).f_hat, run(m, np.conj(s1), np.conj(s2), G).f_hat
-    record("T06d", m.id, abs(f + fc))
+    record("conjugation-symmetry", m.id, abs(f + fc))
     assert abs(f + fc) <= _tol(m)
 
 
@@ -73,7 +73,7 @@ def test_shift_by_whole_bins_moves_the_peak_by_the_same_number_of_bins(m, k):
     f0 = run(m, s1, s2, G).f_hat
     s1, s2 = _base(m, shift=F0 + k * BIN)
     f1 = run(m, s1, s2, G).f_hat
-    record("T06e", f"{m.id}@{k}", abs(f1 - f0 - k * BIN))
+    record("whole-bin-shift", f"{m.id}@{k}", abs(f1 - f0 - k * BIN))
     assert abs(f1 - f0 - k * BIN) <= _tol(m)
 
 
@@ -84,5 +84,5 @@ def test_shift_by_whole_grid_steps_moves_the_estimate_by_the_same_amount(m, delt
     f0 = run(m, s1, s2, G).f_hat
     s1, s2 = _base(m, shift=F0 + delta)
     f1 = run(m, s1, s2, G).f_hat
-    record("T06f", f"{m.id}@{delta}", abs(f1 - f0 - delta))
+    record("whole-step-shift", f"{m.id}@{delta}", abs(f1 - f0 - delta))
     assert abs(f1 - f0 - delta) <= _tol(m)

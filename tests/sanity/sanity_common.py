@@ -57,7 +57,7 @@ class M:
 
 # Matrix order for the pseudo-spectrum methods in the noiseless tests: for one tone any order above 2 is enough; the frozen
 # fractions of N used in the benchmark would only make these tests slow.
-SPEC_ORDER = 16        # matrix order of capon-burg / capon-sample / music in the L0 tests (the frozen fractions only cost time)
+SPEC_ORDER = 16        # matrix order of capon-burg / capon-sample / music in the noiseless tests (the frozen fractions only cost time)
 
 GRID = [
     M("fft-zeropad", "fft-zeropad", "grid"),

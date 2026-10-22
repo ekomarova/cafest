@@ -42,7 +42,7 @@ def _est_curve(m, tag):
         s1, s2 = pair("msk", N4, shift=f0, snr_db=snr_for(m), sd=seed(4, i))
         out.append(run(m, s1, s2, G4, **({"k": 1} if m.id == "fft-unpadded" else {})).f_hat)
     f = np.array(out)
-    record(f"T04-{tag}", m.id, {"delta": DELTAS, "err_bins": (f - np.array(_shifts())) / BIN4})
+    record(f"bias-curve-{tag}", m.id, {"delta": DELTAS, "err_bins": (f - np.array(_shifts())) / BIN4})
     return f
 
 
@@ -91,7 +91,7 @@ def test_three_bin_curves_equal_independent_closed_form(m):
     if m.id == "three-bin-logparabola":
         assert abs(err_pkg[~off][0]) <= 0.1
     max_err = float(np.max(np.abs(err_pkg)))
-    record("T04-max-error-bins", m.id, max_err)
+    record("interpolation-max-error-bins", m.id, max_err)
     if m.id == "parabolic-interp":
         # Parabola on |A| of a rectangular-window spectrum: closed-form maximum error 0.2340 bin (estimate 0.0738 for an offset of 0.3);
         # it must be nonzero (the bias is real) and below the 0.45 bin of the plain nearest bin on this delta set.

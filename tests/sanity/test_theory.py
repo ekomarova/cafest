@@ -23,8 +23,8 @@ def test_rectangular_window_main_lobe_and_first_sidelobe():
     width = right - left
     side = np.max(a[(f > f0 + bin_hz) & (f < f0 + 2 * bin_hz)]) / a.max()
     level = 20 * np.log10(side)
-    record("T11", "null_to_null_hz", width)
-    record("T11", "first_sidelobe_db", level)
+    record("rectangular-window", "null_to_null_hz", width)
+    record("rectangular-window", "first_sidelobe_db", level)
     # rectangular window: first nulls of the Dirichlet kernel at +-fs/N (exactly on the 1 Hz grid), width 2 fs/N within 1%;
     # first sidelobe = max |sin(pi x)/(pi x)| for x in (1, 2) = 0.2172 = -13.26 dB (the 'about -13.3 dB' of the task), finite-N correction ~1/N^2
     assert abs(width - 2 * bin_hz) <= 0.01 * 2 * bin_hz
@@ -59,7 +59,7 @@ G12 = GridSpec(FS, 0.0, 10e3, 10.0)
 def test_pseudo_spectrum_peak_on_a_single_tone(m):
     s1, s2 = _tones([2345.6], [0.3], 30.0, [20261022, 12, 1])
     r = cafest.estimate(m.name, s1, s2, G12, order=ORDER12, **({"nsig": 1} if m.name == "music" else {}))
-    record("T12-single", m.id, r.f_hat - 2345.6)
+    record("pseudo-spectrum-single-tone", m.id, r.f_hat - 2345.6)
     # 0.05 bin = 117 Hz; the Burg-based Capon has an error of about 35 x the bound (63 Hz at this N and SNR), the others are within ~5 Hz
     assert abs(r.f_hat - 2345.6) <= 0.05 * FS / N12
 
@@ -90,7 +90,7 @@ def test_two_tones_half_a_resolution_cell_apart_periodogram_does_not_resolve(pha
     f = np.arange(G12.n_points) * G12.df
     pk = _local_maxima(np.abs(per.caf), 0.1)
     near = lambda f0: [q for q in pk if abs(f[q] - f0) <= 0.1 * FS / N12]
-    record("T12-two", f"periodogram@{phase:.2f}", {"maxima_hz": f[pk]})
+    record("two-tones", f"periodogram@{phase:.2f}", {"maxima_hz": f[pk]})
     assert not (near(f1) and near(f2))                                # resolved would mean a local maximum within 0.1 bin of each tone
 
 
@@ -105,7 +105,7 @@ def test_music_equals_independent_music_on_two_close_tones(order, phase):
     assert np.max(np.abs(np.abs(r.caf) / np.abs(r.caf).max() - ind / ind.max())) <= 1e-6
     pk = _local_maxima(np.abs(r.caf), 1e-3)
     top2 = np.sort(freqs[pk[np.argsort(np.abs(r.caf)[pk])[-2:]]]) if len(pk) >= 2 else freqs[pk]
-    record("T12-two", f"music(order={order})@{phase:.2f}", {"n_maxima": len(pk), "top": top2, "truth": [f1, f2]})
+    record("two-tones", f"music(order={order})@{phase:.2f}", {"n_maxima": len(pk), "top": top2, "truth": [f1, f2]})
 
 
 def test_music_with_the_exact_covariance_resolves_the_same_tones():
@@ -130,7 +130,7 @@ def test_two_tones_capon_is_recorded_not_judged(m, phase):
     r = cafest.estimate(m.name, s1, s2, G12, order=ORDER12, keep_caf=True)
     freqs = r.diagnostics["coarse_hz"] + 0.01 * np.arange(-(r.caf.size // 2), r.caf.size // 2 + 1)
     pk = _local_maxima(np.abs(r.caf), 1e-2)
-    record("T12-two", f"{m.id}@{phase:.2f}", {"n_maxima": len(pk), "freqs": freqs[pk]})
+    record("two-tones", f"{m.id}@{phase:.2f}", {"n_maxima": len(pk), "freqs": freqs[pk]})
 
 
 # ----------------------------------------------------------------------------- tone bound
@@ -142,7 +142,7 @@ def _closed_form_std_hz(fs, n, snr_db):
 
 def test_tone_bound_control_value_and_formula():
     s = _closed_form_std_hz(600e3, 10000, 10.0)
-    record("T15", "sigma_f_hz", s)
+    record("tone-bound", "sigma_f_hz", s)
     # control value: N = 10000, fs = 600 kHz, 10 dB -> 0.07397 Hz; tone variance 6 fs^2 / ((2 pi)^2 SNR N (N^2 - 1)) for complex noise E|w|^2 = sigma^2
     assert abs(s - 0.0740) <= 1e-4
     assert abs(crlb.tone_std_hz(600e3, 10000, 10.0) / s - 1) <= 1e-12
@@ -195,7 +195,7 @@ def test_block_decim_peak_attenuation_follows_the_dirichlet_ratio(d, f):
     idx = int(round(f / GB.df))
     a1 = abs(cafest.estimate("block-decim", s1, s2, GB, keep_caf=True, d=1).caf[idx])
     ad = abs(cafest.estimate("block-decim", s1, s2, GB, keep_caf=True, d=d).caf[idx])
-    record("T17b", f"d={d},f={f:.0f}", {"measured": ad / a1, "theory": _dirichlet_ratio(f, d)})
+    record("block-decim-attenuation", f"d={d},f={f:.0f}", {"measured": ad / a1, "theory": _dirichlet_ratio(f, d)})
     # the block sum of a tone attenuates the peak by sin(pi f d/fs) / (d sin(pi f/fs)) at the tone frequency f; double precision, sums of 3200 terms
     assert abs(ad / a1 / _dirichlet_ratio(f, d) - 1) <= 1e-9
 
@@ -214,7 +214,7 @@ def test_block_decim_admissible_d_table():
             if att[d] >= 0.97:
                 ok.append(d)
         table[fmax] = {"d_max": max(ok), "attenuation": att}
-    record("T17c", "admissible_d", table)
+    record("block-decim-admissible-d", "admissible_d", table)
     # largest d with attenuation >= 0.97 (3% RMSE loss): 8 at 10 kHz (0.9715), 16 at 5 kHz (0.9711), 32 at 2 kHz (0.9814); the next d gives 0.887 / 0.887 / 0.927
     assert [table[f]["d_max"] for f in (10e3, 5e3, 2e3)] == [8, 16, 32]
 
@@ -229,7 +229,7 @@ def test_fft_unpadded_block_sum_k_follows_the_same_attenuation_law():
             out[(f, k)] = (pk / peak1, _dirichlet_ratio(f, k))
             # the block sum of k samples for one lag follows the same law as block-decim with d = k
             assert abs(out[(f, k)][0] / out[(f, k)][1] - 1) <= 1e-9
-    record("T17d", "ratio_measured_vs_theory", {f"{f},{k}": v for (f, k), v in out.items()})
+    record("block-sum-attenuation", "ratio_measured_vs_theory", {f"{f},{k}": v for (f, k), v in out.items()})
 
 
 @pytest.mark.parametrize("k", [1, 7, 20])
@@ -280,4 +280,4 @@ def test_hierarchical_coarse_stage_failure_is_bounded_by_the_window():
             fails += 1
             assert abs(r.f_hat - 4321.0) >= c_err - hw - 1e-9
         rows.append(c_err)
-    record("T18", "coarse_failure_rate", fails / 100)
+    record("hierarchical-coarse-failure", "coarse_failure_rate", fails / 100)
