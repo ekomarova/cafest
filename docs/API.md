@@ -1,0 +1,81 @@
+# cafest API
+
+`cafest` estimates the frequency shift (Doppler) between a reference signal and a received signal from their cross-ambiguity function (CAF).
+
+## Quick start
+
+```python
+import cafest
+from cafest import GridSpec
+from cafest.core.signals import SignalSpec, generate
+
+pair = generate(SignalSpec(shift=2345.6, snr_db=10.0), seed=1)   # test signals: pair.ref, pair.rx
+grid = GridSpec(fs=600e3, f_min=0.0, f_max=10e3, df=1.0)          # frequencies to search, Hz
+
+res = cafest.estimate("czt", pair.ref, pair.rx, grid)
+print(res.f_hat)                                                  # 2346.0 (grid step 1 Hz)
+
+res = cafest.estimate("hierarchical", pair.ref, pair.rx, grid)    # refined estimate
+print(res.f_hat)                                                  # about 2345.5
+```
+
+## `cafest.estimate`
+
+```
+estimate(method, s1, s2, grid, *, mode="A", lags=None, keep_caf=False, **params) -> Result
+```
+
+| argument | meaning |
+|---|---|
+| `method` | method name, see the table below (`cafest.list_methods()` returns all) |
+| `s1` | reference (template), 1-D |
+| `s2` | received signal, 1-D |
+| `grid` | `GridSpec(fs, f_min, f_max, df)`: sampling rate and the frequency grid, both ends included |
+| `mode` | `"A"`: delay known, `s1` and `s2` have equal length. `"B"`: delay unknown, search over `lags` |
+| `lags` | mode B: `(lo, hi)`, window of integer lags |
+| `keep_caf` | keep the computed CAF in `Result.caf` |
+| `**params` | method parameters (below) |
+
+Inputs are converted to `complex128`. Sign convention: `A(tau, f) = sum_k s2[k + tau] * conj(s1[k]) * exp(-2j*pi*f*k/fs)`, so a positive shift of `s2` gives a positive `f_hat`.
+
+## `Result`
+
+| field | meaning |
+|---|---|
+| `f_hat` | estimated frequency shift, Hz |
+| `tau_hat` | mode B: lag of the maximum; mode A: `None` |
+| `caf` | the CAF if `keep_caf=True`: shape `(F,)` in mode A, `(n_lags, F)` in mode B |
+| `diagnostics` | dict: `implementation`, `mode`, per-stage times (`stage_time`), counts of FFT/CZT/SVD calls (`backend_counts`), method-specific values |
+
+## Methods
+
+| name | what it does | modes | main parameters |
+|---|---|---|---|
+| `fft-unpadded` | FFT of the product without zero padding | A, B | `k`: block-averaging window (default 1) |
+| `fft-zeropad` | FFT with zero padding to the grid step; needs `fs/df` integer | A, B | |
+| `czt` | chirp z-transform on the grid band | A, B | |
+| `filterbank-overlap-save` | filter bank + overlap-save convolution | A, B | `c`: section length factor (default 2) |
+| `filterbank-scipy` | filter bank + `scipy.signal.oaconvolve` | A, B | |
+| `block-decim` | block-decimated CAF (Loginov et al., 2013) | A, B | `d`: decimation (default 8, `d=1` is the exact CAF) |
+| `parabolic-interp` | parabolic interpolation of the peak of a coarse method | A (B: two-stage) | `base`: `fft-unpadded`, `fft-zeropad` or `czt` |
+| `three-bin-interp` | three-bin interpolation of the unpadded spectrum | A (B: two-stage) | `variant`: `jacobsen`, `candan`, `logparabola` |
+| `hierarchical` | coarse search, then a fine search in a narrow band | A (B: two-stage) | `coarse`, `fine`, `halfwidth_hz`, `step_hz` |
+| `capon-burg` | Capon spectrum (Burg AR model) around the coarse peak | A (B: two-stage) | `order` or `order_frac` |
+| `capon-sample` | Capon spectrum (sample autocorrelation matrix) | A (B: two-stage) | `order` or `order_frac` |
+| `music` | MUSIC around the coarse peak | A (B: two-stage) | `order`, `q`, `driver` (`svd` or `eigh`) |
+
+Two-stage means: in mode B the method first finds the lag with a coarse `fft-unpadded` search over `lags`, then refines at that lag.
+
+The first six methods give the CAF on the grid, so their accuracy is limited by `df`. The others refine the peak between grid nodes.
+
+## Other tools
+
+- `cafest.core.signals`: `SignalSpec`, `generate(spec, seed)` produce test signal pairs (`msk`, `psk2`, `psk4`, `qam16`) with noise at a given SNR.
+- `cafest.core.crlb`: Cramér–Rao bounds for the frequency of a tone and for the cross-correlation estimator.
+- `cafest.core.config.load_config("configs/default.yaml")`: experiment description (signal, grid, methods and their parameters) from YAML.
+- `cafest.core.backend.configure(workers=N)`: number of FFT threads.
+- `cafest.build_info()`, `cafest.run_metadata()`: build type, library versions, platform; for recording with experiment results.
+
+## Errors
+
+An unknown method raises `KeyError`. Wrong shapes, lags outside `[-(M-1), N-1]` and grids that a method cannot use (for example `fs/df` not an integer for `fft-zeropad`) raise `ValueError`.
