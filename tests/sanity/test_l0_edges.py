@@ -16,6 +16,7 @@ G = GridSpec(FS, -10e3, 10e3, 10.0)
 def test_shift_at_zero_band_edge_and_negative(m, shift):
     s1, s2 = pair("msk", N, shift=shift, snr_db=snr_for(m), sd=seed(7, int(abs(shift))))
     f = run(m, s1, s2, G).f_hat
+    # hier: half the 0.01 Hz fine step plus float noise; others: see tol_hz
     assert abs(f - shift) <= tol_hz(m, FS / N) or (m.family == "hier" and abs(f - shift) <= 0.006)
 
 
@@ -23,6 +24,7 @@ def test_shift_at_zero_band_edge_and_negative(m, shift):
 def test_parabolic_interp_at_the_band_edge_stays_on_the_grid(base):
     s1, s2 = pair("msk", N, shift=10e3, sd=seed(7, 1))
     f = cafest.estimate("parabolic-interp", s1, s2, G, base=base).f_hat
+    # at the band edge the peak has only one neighbour on the grid: the parabola must fall back to offset 0, so the result is the node
     assert abs(f - 10e3) <= 1e-6
 
 
@@ -107,6 +109,7 @@ def test_shape_and_name_errors():
 def test_block_decim_length_not_a_multiple_of_d():
     s1, s2 = pair("msk", 1001, shift=1800.0, sd=seed(7, 6))
     r = cafest.estimate("block-decim", s1, s2, GridSpec(FS, 0.0, 10e3, 100.0), d=8)
+    # N = 1001 is not a multiple of d = 8: the tail is dropped; 1800 Hz is a node of the 100 Hz grid, so at most half a step off
     assert abs(r.f_hat - 1800.0) <= 50.0
 
 

@@ -37,6 +37,7 @@ def _rmse(e):
     return float(np.sqrt(np.mean(e ** 2)))
 
 
+# Sampling error of an RMSE from r runs: 1/sqrt(2 (r-1)) (5.0% at r = 200, 7.1% at r = 100).
 def _se(r):
     return 1.0 / np.sqrt(2 * (r - 1))               # relative sampling error of an RMSE
 
@@ -66,6 +67,7 @@ def _err8(method_name, variant):
 def test_t08a_bias_is_within_three_standard_errors(m):
     e = _err8(m[0], m[1].get("variant"))
     record("T08a", _name(m), {"mean": e.mean(), "std": e.std(ddof=1), "rmse": _rmse(e)})
+    # the error has zero mean for a shift uniform over many bins; 3 standard errors of the mean (the bias of the parabola is odd in the offset and averages out)
     assert abs(e.mean()) < 3 * e.std(ddof=1) / np.sqrt(R8)
 
 
@@ -86,8 +88,10 @@ def test_t08b_grid_methods_agree_on_the_same_realisations():
     record("T08b", "rmse", rm)
     record("T08b", "disagreements_with_czt", dis)
     for k, c in dis.items():
+        # these methods compute the same CAF (equal to ~1e-10), so only ties of the maximum can differ: at most 1% of the runs
         assert c <= 0.01 * R8, (k, c)
     for k, v in rm.items():
+        # same realisations, same peaks: RMSE equal within 1%
         assert abs(v / rm["czt"] - 1) <= 0.01, (k, v)
 
 
@@ -104,6 +108,9 @@ def test_t08c_rmse_against_the_tone_bound(m):
     e = _err8(m[0], m[1].get("variant"))
     ratio = _rmse(e) / _crb(N, 10.0)
     record("T08c", _name(m), ratio)
+    # no estimator can beat the tone bound (0.0740 Hz at N = 10000, 10 dB): allow 3 sampling errors, i.e. ratio >= 0.85.
+    # Upper limit for hierarchical: the CAF peak is the maximum-likelihood estimate and the SNR after integration is far above threshold
+    # (10 dB + 40 dB of processing gain), so about 1.0 x the bound; earlier Monte-Carlo runs gave variance ratios of 0.99-1.05; 1.15 leaves room for the 0.01 Hz step and 5% sampling error.
     assert ratio >= 1 - 3 * _se(R8)
     if m[0] == "hierarchical":
         assert ratio <= 1.15
@@ -119,6 +126,7 @@ def test_t08d_rmse_decreases_with_snr_and_with_length(axis, values):
         hier.append(_rmse(_errors("hierarchical", data, GridSpec(FS, 0.0, 10e3, 1.0))))
         czt.append(_rmse(_errors("czt", data, G1)))
     record("T08d", axis, {"values": values, "hierarchical": hier, "czt": czt})
+    # each 5 dB step should cut the RMSE by 0.56 (bound ~ 10^(-SNR/20)), each N step by ~N^-1.5: far outside the 7% sampling error
     assert all(b < a for a, b in zip(hier, hier[1:]))
     assert all(b <= a * (1 + 3 * _se(r)) for a, b in zip(czt, czt[1:]))        # quantisation floor: non-increasing within 3 sigma
 
@@ -128,6 +136,7 @@ def test_t08e_zero_padded_fft_rmse_is_sqrt_crb_squared_plus_step_squared_over_12
     rm = _rmse(_errors("fft-zeropad", data))
     expect = np.sqrt(_crb(N, 20.0) ** 2 + 1.0 / 12)
     record("T08e", "fft-zeropad", {"rmse": rm, "expected": expect})
+    # high-SNR heuristic: quantisation (step/sqrt(12) = 0.289 Hz) adds to the bound (0.0234 Hz at 20 dB); tolerance 20% as agreed
     assert abs(rm / expect - 1) <= 0.20
 
 
@@ -135,6 +144,7 @@ def test_t08f_three_bin_interpolation_is_not_worse_than_the_parabola():
     par = _rmse(_err8("parabolic-interp", None))
     res = {v: _rmse(_err8("three-bin-interp", v)) for v in ("jacobsen", "candan", "logparabola")}
     record("T08f", "rmse", {"parabolic-interp": par, **res})
+    # parabola bias reaches 0.23 bin = 14 Hz at N = 10000 (bin 60 Hz); Jacobsen/Candan are unbiased for a full-length rectangular window
     assert res["jacobsen"] <= par and res["candan"] <= par
 
 
@@ -143,6 +153,8 @@ def test_t08g_both_channels_noisy_against_the_deterministic_bound_and_the_stein_
     rm = _rmse(_errors("hierarchical", data))
     det, stein = crlb.det_std_hz(FS, N, 10.0, 10.0), crlb.stein_form_std_hz(FS, N, 10.0, 10.0)
     record("T08g", "hierarchical", {"rmse": rm, "crb_det": det, "stein_form": stein, "ratio_det": rm / det, "ratio_stein": rm / stein})
+    # true bound for a deterministic unknown signal (SNR_det = 1/(1/SNR1 + 1/SNR2) = 5); the 'Stein form' (SNR of the product of the two noisy signals)
+    # is the benchmark of the CAF-peak estimator, not a bound: earlier runs gave variance ratios of 0.95-1.04 to it, so 0.85-1.15 on the RMSE ratio
     assert rm >= (1 - 3 * _se(R8)) * det
     assert 0.85 <= rm / stein <= 1.15
 
@@ -161,6 +173,7 @@ def test_t09_quantisation_floor(method):
         errs.append(cafest.estimate(method, p.ref, p.rx, g).f_hat - shift)
     rm = _rmse(np.array(errs))
     record("T09", method, {"rmse": rm, "expected": df / np.sqrt(12)})
+    # uniform error over one step: RMSE = step/sqrt(12) = 2.887 Hz; its sampling error at R = 2000 is 1.0%, so 5% is five sigma
     assert abs(rm / (df / np.sqrt(12)) - 1) <= 0.05
 
 
@@ -179,4 +192,5 @@ def test_t10_snr_threshold_is_recorded():
         frac.append(float(np.mean(np.abs(errs) > FS / n)))
     above = [s for s, f in zip(snrs, frac) if f >= 0.01]
     record("T10", "outlier_fraction", {"snr_db": snrs, "fraction": frac, "highest_snr_with_outliers_ge_1pct": max(above) if above else None})
+    # only asserted: +4 dB (30 dB of processing gain at N = 1000) has no outliers, -35 dB has many; the threshold itself is recorded
     assert frac[-1] == 0.0 and frac[0] > 0.10

@@ -55,6 +55,8 @@ class M:
         return self.id
 
 
+# Matrix order for the pseudo-spectrum methods in the noiseless tests: for one tone any order above 2 is enough; the frozen
+# fractions of N used in the benchmark would only make these tests slow.
 SPEC_ORDER = 16        # matrix order of capon-burg / capon-sample / music in the L0 tests (the frozen fractions only cost time)
 
 GRID = [
@@ -83,6 +85,8 @@ SPEC = [
     M("music", "music", "spec", {"order": SPEC_ORDER}),
 ]
 ALL = GRID + UNPADDED + PARAB_GRID + HIER + SPEC
+# 100 dB stands for 'no noise': the Burg form divides by the prediction-error power (a noise-free tone gives a division by zero).
+# At 100 dB the tone bound is 4.5e-5 Hz (N = 3000), far below every tolerance used here.
 SPEC_SNR_DB = 100.0     # "noiseless" for the pseudo-spectrum methods (the Burg form divides by the prediction-error power)
 
 
@@ -110,7 +114,10 @@ def run(m: M, s1, s2, grid: GridSpec, **kw):
 def tol_hz(m: M, bin_hz: float) -> float:
     """Tolerance of f_hat for a tone exactly on a node of the method's own grid.
 
-    The log-parabola on an exact node sees rounding noise in the neighbouring bins, so it gets 0.1 bin.
+    1e-6 Hz: grid nodes f_min + k df are exact to ~1e-9 Hz, and the interpolation offsets of an exact-node tone are ~1e-13 bin.
+    Pseudo-spectrum methods: 0.02 Hz = half of the 0.01 Hz fine step (0.005) plus 0.015 for the peak shape at 100 dB.
+    The log-parabola on an exact node sees rounding noise in the neighbouring bins (ln of ~1e-13), so it gets 0.1 bin:
+    the denominator is about 2 (ln N - ln 1e-13) ~ 76 and the numerator at most ~5, i.e. an offset below ~0.07 bin.
     """
     if m.family == "spec":
         return 0.02

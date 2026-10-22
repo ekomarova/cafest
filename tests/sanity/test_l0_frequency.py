@@ -18,6 +18,7 @@ BIN3 = FS / N3          # 200 Hz
 def test_shift_on_node(m, shift):
     s1, s2 = pair("msk", N3, shift=shift, snr_db=snr_for(m), sd=seed(3, int(shift)))
     r = run(m, s1, s2, G3)
+    # all shifts are nodes of the 10 Hz grid and of the 200 Hz unpadded bins, so the peak is exact (tolerances: see tol_hz)
     assert abs(r.f_hat - shift) <= tol_hz(m, BIN3)
 
 
@@ -48,6 +49,7 @@ def _est_curve(m, tag):
 @pytest.mark.parametrize("m", GRID_N4, ids=repr)
 def test_between_nodes_grid_methods_within_half_step(m):
     f = _est_curve(m, "grid")
+    # a grid method returns the nearest node: error at most half the step
     assert np.max(np.abs(f - np.array(_shifts()))) <= G4.df / 2 + 1e-6
 
 
@@ -73,6 +75,7 @@ def _theory(delta, n):
 def test_fft_unpadded_between_nodes_within_half_bin():
     m = UNPADDED[0]
     f = _est_curve(m, "unpadded")
+    # the unpadded method returns the nearest bin: error at most half a bin
     assert np.max(np.abs(f - np.array(_shifts()))) <= BIN4 / 2 + 1e-6
 
 
@@ -81,6 +84,8 @@ def test_three_bin_curves_equal_independent_closed_form(m):
     f = _est_curve(m, "unpadded")
     theory = np.array([_theory(d, N4)[m.id] for d in DELTAS])
     err_pkg = (f - np.array(_shifts())) / BIN4
+    # Expected curves come from the closed form of the DFT of a unit tone (Dirichlet kernel), computed in _theory without any cafest code;
+    # package and closed form must agree to 1e-9 bin (double precision, sums of 500 terms).
     off = np.abs(DELTAS) > 1e-9                                   # delta = 0 is an exact node: the log-parabola sees rounding noise there
     assert np.max(np.abs((f - 3 * BIN4) / BIN4 - theory)[off if m.id == "three-bin-logparabola" else slice(None)]) <= 1e-9
     if m.id == "three-bin-logparabola":
@@ -88,13 +93,18 @@ def test_three_bin_curves_equal_independent_closed_form(m):
     max_err = float(np.max(np.abs(err_pkg)))
     record("T04-max-error-bins", m.id, max_err)
     if m.id == "parabolic-interp":
+        # Parabola on |A| of a rectangular-window spectrum: closed-form maximum error 0.2340 bin (estimate 0.0738 for an offset of 0.3);
+        # it must be nonzero (the bias is real) and below the 0.45 bin of the plain nearest bin on this delta set.
         assert 0.0 < max_err <= 0.25
         assert max_err < 0.45                      # fft-unpadded on the same delta set: max |delta| = 0.45
     elif m.id == "three-bin-jacobsen":
+        # Jacobsen: closed-form maximum 4.9e-6 bin at N = 500 (bias ~ 1/N^2); 2e-5 leaves a factor 4.
         assert max_err <= 2e-5
     elif m.id == "three-bin-candan":
+        # Candan (bias-corrected Jacobsen): closed-form maximum 1.6e-6 bin; 1e-5 leaves a factor 6.
         assert max_err <= 1e-5
     else:
+        # log-parabola is exact only for a Gaussian peak: closed-form maximum 0.166 bin, i.e. only somewhat better than the parabola (0.234).
         assert max_err <= 0.20 and max_err < 0.234
 
 
@@ -109,18 +119,21 @@ def test_parabola_on_fine_grid_equals_independent_parabola(m):
              for s in (-1, 0, 1)]
         exp.append(j + 0.5 * (y[0] - y[2]) / (y[0] - 2 * y[1] + y[2]) * G4.df)
     assert np.max(np.abs(f - np.array(exp))) <= 1e-6
+    # on the 100 Hz grid (1/12 bin) the parabola bias is 4.8e-5 bin = 0.058 Hz (independent parabola above), so 0.1 Hz
     assert np.max(np.abs(f - f0)) <= 0.1
 
 
 @pytest.mark.parametrize("m", HIER, ids=repr)
 def test_between_nodes_hierarchical(m):
     f = _est_curve(m, "hier")
+    # half of the 0.01 Hz fine step (0.005) plus float noise
     assert np.max(np.abs(f - np.array(_shifts()))) <= 0.006
 
 
 @pytest.mark.parametrize("m", SPEC, ids=repr)
 def test_between_nodes_pseudo_spectrum_methods(m):
     f = _est_curve(m, "spec")
+    # pseudo-spectrum peaks on the 0.01 Hz fine grid: see tol_hz in sanity_common
     assert np.max(np.abs(f - np.array(_shifts()))) <= 0.02
 
 
@@ -133,6 +146,10 @@ BIN5 = FS5 / N5         # 50 Hz
 DELAY5 = 208            # 8 bits at 9600 bit/s and 250 kHz is 208.33 samples; an integer lag is needed
 
 
+# Tolerance of f_hat for a tone between nodes (fs = 250 kHz, N = 5000, bin 50 Hz, grid step 10 Hz): half the step for grid methods (5 Hz);
+# half a bin for fft-unpadded (25 Hz); 0.25 bin for the parabola (closed-form maximum 0.234 bin); 0.2 bin for the log-parabola
+# (closed form 0.166 bin); Jacobsen/Candan 0.001 Hz = 2e-5 bin as in the N = 500 check (the tone fills the whole frame); 0.1 Hz for the
+# parabola on a fine grid; 0.006 Hz and 0.02 Hz for the 0.01 Hz fine grid (see tol_hz).
 def _tol_between(m: M) -> float:
     return {"grid": 5.0 + 1e-6, "parab_grid": 0.1, "hier": 0.006, "spec": 0.02}.get(
         m.family, {"fft-unpadded": 25.0 + 1e-6, "parabolic-interp": 12.5, "three-bin-jacobsen": 0.001, "three-bin-candan": 0.001,
@@ -157,8 +174,12 @@ def test_delay_and_shift_together(m, mod, shift):
     if flat_peak:
         # MSK has ~26 samples per bit: the lag curve of the unpadded coarse stage is flat (0.65% over 2 samples) and the scalloping of an
         # off-bin tone moves its maximum; the two-stage methods must agree with the independent unpadded search, not with the true lag
+        # MSK at fs = 250 kHz has 26 samples per bit: the lag curve of the unpadded stage is flat (a 2-sample lag error costs cos(0.12) = 0.993)
+        # and scalloping of an off-bin tone moves its maximum (direct DFT: lag 506 beats 508 by 0.65%). The package must agree with the plain search.
         assert r.tau_hat == _lag_of_unpadded_maximum(s1, s2, FS5, N5, 0, 600)
+        # 3 samples: the observed 2 plus one for margin (a wrong lag costs under 1% of |A| per 2 samples)
         assert abs(r.tau_hat - (DELAY5 + 300)) <= 3
+        # at a wrong lag the tone is no longer exact: 0.25 bin; fft-unpadded returns a bin, so half a bin
         assert abs(r.f_hat - shift) <= (0.5 * BIN5 + 1e-6 if m.id == "fft-unpadded" else 0.25 * BIN5)
         return
     assert r.tau_hat == DELAY5 + 300

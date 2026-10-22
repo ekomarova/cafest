@@ -9,10 +9,12 @@ from sanity_common import ALL, FS, GRID, M, pair, record, run, seed, snr_for
 N = 3000
 BIN = FS / N            # 200 Hz
 G = GridSpec(FS, -10e3, 10e3, 10.0)
+# 2345.6 Hz is 4.4 Hz from the node 2350 and 5.6 Hz from 2340 of the 10 Hz grid (no tie), and 0.728 bin from the 200 Hz bins
 F0 = 2345.6             # between nodes of the 10 Hz grid and of the 200 Hz bins
 
 
 def _tol(m: M) -> float:
+    # exact invariances up to rounding (the largest measured deviation is 1.2e-10 Hz); a pseudo-spectrum peak on the 0.01 Hz fine grid may move by one step
     return 0.011 if m.family == "spec" else 1e-6
 
 
