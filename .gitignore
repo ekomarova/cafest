@@ -18,9 +18,5 @@ tests/test_legacy_compat.py
 tests/test_gpu_indexing_emulation.py
 reference/legacy_compat.py
 reference/legacy_gpu_emul.py
-tools/characterize_legacy.py
-tools/extract_legacy.py
-tools/make_golden.py
-tools/measure_gpu_indexing.py
-tools/measure_legacy_dispersion.py
 tests/golden/
+tools/legacy/
