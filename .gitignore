@@ -1,3 +1,4 @@
+# build and environment
 .venv/
 build/
 dist/
@@ -5,15 +6,14 @@ dist/
 __pycache__/
 .pytest_cache/
 .DS_Store
+
+# local-only documentation: everything in docs/ except the public pages
+docs/*
+!docs/API.md
+!docs/OVERVIEW.md
+
+# local-only: original code and the audit of it
 legacy/
-docs/logs/
-docs/API_CONTRACT.md
-docs/PACKAGE_STATE.md
-docs/DEVIATIONS.md
-docs/PREREG.md
-docs/PRIOR_ART.md
-docs/OPTIMIZATION_LOG.md
-docs/ROADMAP.md
 tests/test_legacy_compat.py
 tests/test_gpu_indexing_emulation.py
 reference/legacy_compat.py
