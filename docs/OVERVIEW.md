@@ -11,15 +11,15 @@ Given a reference signal `ref` and a received signal `rx` that is a shifted, noi
 
 ## Where each method comes from
 
-- **Author's** means the author's own implementation or arrangement; it does not mean a new idea. Where a method is a known approach, the source is cited.
+- **Own implementation** means the code is written in this package; it does not mean a new idea. Where a method is a known approach, the source is cited.
 - **Classical** and **published** methods are known algorithms; the numbers point to the references below.
 - "Implemented here" means the algorithm is written in this package. "Libraries" means the heavy numerical step is a call into SciPy [15] or NumPy [16]. All such calls (FFT, chirp z-transform, convolution, SVD, linear solves, matrix products) go through one module, `core/backend.py`, so the split is visible in one place.
 - The peak search (the maximum of |A| over the grid) is shared by all methods (`core/peak.py`) and is not listed per method.
 
 | method | origin | implemented here | libraries |
 |---|---|---|---|
-| `filterbank-overlap-save` | **Author's** implementation of the filter-bank CAF (a known approach, see [1] and the works cited there); the evaluation by sectioned (overlap-save) convolution, with the section spectra computed once and shared by all filters, was not found in the sources checked (see Related software) | the filter bank (C++), splitting into overlapping sections, combining the results | FFT (`scipy.fft`) |
-| `filterbank-scipy` | **Author's** implementation of the same filter-bank CAF, with a ready-made convolution | the filter bank (C++) | convolution (`scipy.signal.oaconvolve`, overlap-add) |
+| `filterbank-overlap-save` | **Own implementation** of the filter-bank CAF (a known approach, see [1] and the works cited there); the evaluation by sectioned (overlap-save) convolution, with the section spectra computed once and shared by all filters, was not found in [1] or in the works of Grin' [6, 11]; Stein (1981) [10], Auslander (1988) and Yatrakis (2005, a review of CAF computation) were not checked (see Related software) | the filter bank (C++), splitting into overlapping sections, combining the results | FFT (`scipy.fft`) |
+| `filterbank-scipy` | **Own implementation** of the same filter-bank CAF, with a ready-made convolution | the filter bank (C++) | convolution (`scipy.signal.oaconvolve`, overlap-add) |
 | `fft-unpadded` | Classical: spectrum of the product `rx * conj(ref)` | optional summation of the product over consecutive blocks of `k` samples (`k = 1`: none) | FFT (`scipy.fft`) |
 | `fft-zeropad` | Standard: FFT with zero padding to the grid step | | the whole method (`scipy.fft`) |
 | `czt` | Standard: chirp z-transform in a band [7] | | the whole method (`scipy.signal.czt`) |
@@ -59,9 +59,11 @@ Notes:
 15. P. Virtanen et al., "SciPy 1.0: fundamental algorithms for scientific computing in Python", *Nat. Methods* 17, 2020, pp. 261-272.
 16. C. R. Harris et al., "Array programming with NumPy", *Nature* 585, 2020, pp. 357-362.
 
+Originals of [4], [10], [12], [13] and Auslander (1988) were not consulted; the formulas that depend on them (the Jacobsen formula, the tone bound) were verified by independent derivation and numerical tests.
+
 ### Related software
 
-Open-source programs that compute a cross-ambiguity function (CAF) or a similar delay-Doppler surface were surveyed in October 2026 on GitHub; the survey is not exhaustive. None of them compares several CAF-based frequency-shift estimators on accuracy and speed, and none combines them with interpolation, Capon or MUSIC refinement of the peak.
+Open-source programs that compute a cross-ambiguity function (CAF) or a similar delay-Doppler surface were surveyed in October 2026 on GitHub; the survey is not exhaustive. We did not find a program that compares several CAF-based frequency-shift estimators on accuracy and speed, or that combines them with interpolation, Capon or MUSIC refinement of the peak.
 
 - [GNSS-SDR](https://github.com/gnss-sdr/gnss-sdr): the acquisition stage (parallel code-phase search) is a CAF over Doppler and code phase. For every Doppler bin the input is multiplied by a complex exponential, transformed, multiplied by the spectrum of the local replica and transformed back.
 - [pyapril](https://github.com/pyapril/pyapril): passive-radar detectors in Python: time-domain correlation, frequency-domain correlation with the Doppler shift applied as a shift of the reference spectrum, and a block-wise correlation followed by an FFT across the blocks.

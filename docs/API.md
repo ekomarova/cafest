@@ -31,7 +31,7 @@ estimate(method, s1, s2, grid, *, mode="A", lags=None, keep_caf=False, **params)
 | `s1` | reference (template), 1-D |
 | `s2` | received signal, 1-D |
 | `grid` | `GridSpec(fs, f_min, f_max, df)`: sampling rate and the frequency grid, both ends included |
-| `mode` | `"A"`: delay known, `s1` and `s2` have equal length. `"B"`: delay unknown, search over `lags` |
+| `mode` | `"A"`: delay known, `s1` and `s2` have equal length; if the lag is known and `s2` is longer, pass the aligned segment `s2[lag:lag + len(s1)]`. `"B"`: delay unknown, search over `lags` |
 | `lags` | mode B: `(lo, hi)`, window of integer lags |
 | `keep_caf` | keep the computed CAF in `Result.caf` |
 | `**params` | method parameters (below) |
@@ -51,7 +51,7 @@ Inputs are converted to `complex128`. Sign convention: `A(tau, f) = sum_k s2[k +
 
 | name | what it does | modes | main parameters |
 |---|---|---|---|
-| `fft-unpadded` | FFT of the product without zero padding | A, B | `k`: block-averaging window (default 1) |
+| `fft-unpadded` | FFT of the product without zero padding | A, B | `k`: block-summation window, `k` consecutive samples of the product are summed (default 1: none) |
 | `fft-zeropad` | FFT with zero padding to the grid step; needs `fs/df` integer | A, B | |
 | `czt` | chirp z-transform on the grid band | A, B | |
 | `filterbank-overlap-save` | filter bank + overlap-save convolution | A, B | `c`: section length factor (default 2) |
