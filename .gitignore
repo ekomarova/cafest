@@ -7,3 +7,10 @@ __pycache__/
 .DS_Store
 legacy/
 docs/logs/
+docs/API_CONTRACT.md
+docs/PACKAGE_STATE.md
+docs/DEVIATIONS.md
+docs/PREREG.md
+docs/PRIOR_ART.md
+docs/OPTIMIZATION_LOG.md
+docs/ROADMAP.md
