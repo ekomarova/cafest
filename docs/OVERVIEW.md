@@ -18,7 +18,7 @@ Given a reference signal `ref` and a received signal `rx` that is a shifted, noi
 | method | origin | implemented here | libraries |
 |---|---|---|---|
 | `filterbank-overlap-save` | **Author's**: CAF as a bank of filters over frequency, evaluated by sectioned (overlap-save) convolution | the filter bank (C++), splitting into overlapping sections, combining the results | FFT (`scipy.fft`) |
-| `filterbank-scipy` | **Author's** filter-bank algorithm with a ready-made convolution | the filter bank (C++) | convolution (`scipy.signal.oaconvolve`) |
+| `filterbank-scipy` | **Author's** filter-bank algorithm with a ready-made convolution | the filter bank (C++) | convolution (`scipy.signal.oaconvolve`, overlap-add) |
 | `fft-unpadded` | Classical: spectrum of the product `rx * conj(ref)` | summing the product over blocks of `k` samples, peak search | FFT (`scipy.fft`) |
 | `fft-zeropad` | Standard: FFT with zero padding to the grid step | | the whole method (`scipy.fft`) |
 | `czt` | Standard: chirp z-transform in a band [7] | | the whole method (`scipy.signal.czt`) |
@@ -30,7 +30,7 @@ Given a reference signal `ref` and a received signal `rx` that is a shifted, noi
 | `capon-sample` | Classical: Capon spectrum [2] from the sample autocorrelation matrix | Capon spectrum | linear algebra (`scipy.linalg`) |
 | `music` | Classical: MUSIC [3] | noise-subspace selection, MUSIC spectrum | SVD or eigendecomposition (`scipy.linalg`) |
 
-`filterbank-overlap-save` and `filterbank-scipy` run the same filter-bank algorithm. They differ only in the convolution: sectioned convolution written here against SciPy's ready-made one.
+`filterbank-overlap-save` and `filterbank-scipy` run the same filter-bank algorithm. They differ only in the convolution: overlap-save written here, where the sections of `rx` are transformed once and reused for every filter, against SciPy's ready-made `oaconvolve`, which uses the overlap-add scheme.
 
 ### References
 
