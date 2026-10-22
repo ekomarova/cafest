@@ -10,7 +10,7 @@ from sanity_common import FS, SPEC, pair, record, run, seed
 from reference.direct import caf_direct
 
 
-# ----------------------------------------------------------------------------- rectangular window
+# Rectangular window: width of the main lobe and level of the first sidelobe of a zero-padded spectrum.
 
 def test_rectangular_window_main_lobe_and_first_sidelobe():
     n, f0 = 500, 5000.0
@@ -31,7 +31,7 @@ def test_rectangular_window_main_lobe_and_first_sidelobe():
     assert abs(level - (-13.26)) <= 0.05
 
 
-# ----------------------------------------------------------------------------- pseudo-spectra
+# Pseudo-spectrum methods: peak of a single tone, and resolution of two tones half a resolution cell apart.
 
 N12 = 256
 ORDER12 = 24
@@ -133,7 +133,7 @@ def test_two_tones_capon_is_recorded_not_judged(m, phase):
     record("two-tones", f"{m.id}@{phase:.2f}", {"n_maxima": len(pk), "freqs": freqs[pk]})
 
 
-# ----------------------------------------------------------------------------- tone bound
+# Tone bound: control value and the closed formula against a numerically computed Fisher matrix.
 
 def _closed_form_std_hz(fs, n, snr_db):
     snr = 10 ** (snr_db / 10)
@@ -163,7 +163,7 @@ def test_tone_bound_equals_numeric_fisher_matrix(n):
     assert abs(var_w / (12 / (snr * n * (n * n - 1))) - 0.5) <= 1e-8        # the constant 12 would be twice too large
 
 
-# ----------------------------------------------------------------------------- block-decim
+# block-decim: agreement with the direct CAF for d = 1, attenuation of the peak by block sums, admissible decimation, frequency step after decimation.
 
 NB = 3200
 GB = GridSpec(FS, 0.0, 10e3, 10.0)
@@ -243,7 +243,7 @@ def test_block_decim_frequency_step_is_fs_over_n(k):
     assert abs(f_hat - k * FS / (NB // d)) > 1.0                 # reading the bin with the step fs/L would give d times more
 
 
-# ----------------------------------------------------------------------------- hierarchical
+# hierarchical: noiseless agreement with a fine grid search, and a failed coarse stage.
 
 NH = 3000
 FH = 2345.6

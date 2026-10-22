@@ -58,7 +58,8 @@ def test_small_and_odd_lengths(m, n):
     assert abs(f - shift) <= tol_hz(m, FS / n) or (m.family == "hier" and abs(f - shift) <= 0.006)
 
 
-# ----------------------------------------------------------------------------- input handling
+# Input conversion and validation: non-contiguous and other numeric arrays are converted without changing the result; unsupported types, shapes,
+# lengths and method names raise errors.
 
 G_IN = GridSpec(FS, 0.0, 10e3, 100.0)
 
@@ -104,7 +105,7 @@ def test_shape_and_name_errors():
         cafest.estimate("no-such-method", s1, s2, G_IN)
 
 
-# ----------------------------------------------------------------------------- block-decim lengths
+# block-decim with a length that is not a multiple of d, shorter than d, or with d = 0.
 
 def test_block_decim_length_not_a_multiple_of_d():
     s1, s2 = pair("msk", 1001, shift=1800.0, sd=seed(7, 6))

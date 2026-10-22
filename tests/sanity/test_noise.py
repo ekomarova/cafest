@@ -46,7 +46,8 @@ def _crb(n, snr_db):
     return crlb.tone_std_hz(FS, n, snr_db)
 
 
-# ----------------------------------------------------------------------------- bias, agreement, bound and trends (scenario: clean reference, noise in rx)
+# Monte-Carlo with a clean reference and noise in rx (N = 10000, 10 dB, shift uniform in 0 .. 10 kHz): bias, agreement of equivalent methods,
+# RMSE against the tone bound, trends with SNR and length, interpolators against each other, noise in both channels.
 
 R8 = 200
 METHODS_8 = [("fft-zeropad", {}), ("czt", {}), ("hierarchical", {}), ("three-bin-interp", {"variant": "candan"}),
@@ -159,7 +160,7 @@ def test_both_channels_noisy_against_the_deterministic_bound_and_the_stein_form(
     assert 0.85 <= rm / stein <= 1.15
 
 
-# ----------------------------------------------------------------------------- quantisation floor and SNR threshold
+# Noiseless quantisation floor of the grid step, and the SNR below which large outliers appear.
 
 @pytest.mark.parametrize("method", ["fft-zeropad", "czt"])
 def test_quantisation_floor(method):

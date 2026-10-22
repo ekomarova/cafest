@@ -6,7 +6,7 @@ import pytest
 from cafest import GridSpec
 from sanity_common import ALL, FS, GRID, HIER, M, PARAB_GRID, SPEC, UNPADDED, pair, record, run, seed, snr_for, tol_hz
 
-# ----------------------------------------------------------------------------- shift on grid nodes
+# Noiseless tone whose shift is exactly a node of the grid and of the unpadded bins: the estimate must be that node.
 
 N3 = 3000
 G3 = GridSpec(FS, -10e3, 10e3, 10.0)
@@ -22,7 +22,8 @@ def test_shift_on_node(m, shift):
     assert abs(r.f_hat - shift) <= tol_hz(m, BIN3)
 
 
-# ----------------------------------------------------------------------------- shift between nodes, N = 500
+# Noiseless tone between nodes (N = 500, offsets -0.45 .. 0.45 bin): error of the plain grid methods, and bias curves of the interpolators
+# compared with closed forms.
 
 N4 = 500
 BIN4 = FS / N4          # 1200 Hz
@@ -137,7 +138,7 @@ def test_between_nodes_pseudo_spectrum_methods(m):
     assert np.max(np.abs(f - np.array(_shifts()))) <= 0.02
 
 
-# ----------------------------------------------------------------------------- delay and shift together
+# Delay and shift recovered together in mode B (fs = 250 kHz, delay of 8 bits, shift 5 kHz and a shift between bins).
 
 FS5 = 250e3
 N5 = 5000
