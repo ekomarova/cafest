@@ -7,6 +7,10 @@ name = "cafest"
 version = "0.1.0"
 description = "Frequency-shift (Doppler) estimation from the cross-ambiguity function: methods, CRLB, signals"
 requires-python = ">=3.12,<3.14"
+readme = "README.md"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+authors = [{ name = "Evseniia Komarova" }]
 dependencies = ["numpy", "scipy", "pyyaml"]
 
 [project.optional-dependencies]

@@ -38,3 +38,7 @@ print(cafest.estimate("hierarchical", pair.ref, pair.rx, grid).f_hat)  # 2345.54
 
 - [docs/OVERVIEW.md](docs/OVERVIEW.md): how the package works, which methods are implemented here and which use SciPy, how test data is generated, references.
 - [docs/API.md](docs/API.md): full description of `estimate`, `Result` and the method parameters.
+
+## License
+
+BSD 3-Clause, see [LICENSE](LICENSE).
