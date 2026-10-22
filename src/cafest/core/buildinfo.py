@@ -7,6 +7,8 @@ import platform
 from importlib import metadata
 from pathlib import Path
 
+CONTRACT_VERSION = "1.0"
+
 
 def build_info() -> dict:
     import cafest
@@ -31,3 +33,39 @@ def build_info() -> dict:
         "cplusplus": int(_probe.cplusplus()),
         "machine": platform.machine(),
     }
+
+
+def run_metadata(extra: dict | None = None) -> dict:
+    """Everything a benchmark run must record about the environment (part 2 stores this dict with its results)."""
+    import os
+    import subprocess
+    import sys
+
+    import numpy as np
+
+    from . import backend
+
+    def sh(*cmd):
+        try:
+            return subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return ""
+
+    meta = {
+        "contract_version": CONTRACT_VERSION,
+        "build": build_info(),
+        "python": sys.version.split()[0],
+        "numpy": np.__version__,
+        "scipy": backend.scipy_version(),
+        "chip": sh("sysctl", "-n", "machdep.cpu.brand_string"),
+        "p_cores": sh("sysctl", "-n", "hw.perflevel0.physicalcpu"),
+        "e_cores": sh("sysctl", "-n", "hw.perflevel1.physicalcpu"),
+        "macos": sh("sw_vers", "-productVersion"),
+        "backend": {"workers": backend.config.workers, "svd_driver": backend.SVD_DRIVER, "solve_assume_a": backend.SOLVE_ASSUME_A,
+                    "dtype": backend.DTYPE.__name__},
+        "VECLIB_MAXIMUM_THREADS": os.environ.get("VECLIB_MAXIMUM_THREADS"),
+        "git_commit": sh("git", "rev-parse", "HEAD"),
+    }
+    if extra:
+        meta.update(extra)
+    return meta
