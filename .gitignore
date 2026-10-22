@@ -23,3 +23,6 @@ tests/sanity/results
 tests/sanity/EXPECTATIONS.md
 tests/golden/
 tools/legacy/
+
+# sanity run output
+tests/sanity/results/
