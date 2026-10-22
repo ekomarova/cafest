@@ -1,16 +1,30 @@
-# cafest
+# CAFest
 
-Estimation of the frequency shift (Doppler) between a reference and a received signal from their cross-ambiguity function (CAF).
+A research library for comparing methods that estimate the frequency shift (Doppler) between a reference and a received signal from their cross-ambiguity function (CAF).
 
-## What is included
+The package is called `cafest` (`import cafest`). All methods share one call, `cafest.estimate(...)`, so they can be run on the same data and compared on accuracy and speed.
 
-- 12 estimation methods: FFT, chirp z-transform, filter bank (overlap-save and SciPy convolution), block decimation, parabolic and three-bin interpolation, Capon, MUSIC and a hierarchical coarse-to-fine search.
-- Two modes: known delay (mode A) and unknown delay with a search over a window of lags (mode B).
-- A test signal generator (MSK, BPSK, QPSK, 16-QAM, with noise at a given SNR).
-- Cramér–Rao bounds for the frequency of a tone.
+## Methods
+
+12 methods in two groups:
+
+| group | methods |
+|---|---|
+| CAF on a frequency grid | `fft-unpadded`, `fft-zeropad`, `czt`, `filterbank-overlap-save`, `filterbank-scipy`, `block-decim` |
+| refinement of the peak | `parabolic-interp`, `three-bin-interp`, `hierarchical`, `capon-burg`, `capon-sample`, `music` |
+
+Two modes: known delay (mode A) and unknown delay with a search over a window of lags (mode B).
+
+## What else is included
+
+- A test signal generator (MSK, BPSK, QPSK, 16-QAM) with noise at a given SNR and reproducible seeds.
+- Cramér–Rao bounds for the frequency of a tone, with a numeric Fisher matrix.
 - YAML-driven experiment configuration.
+- Slow reference implementations written straight from the definitions, used by the tests.
 
-Apple Silicon (macOS), CPU only, Python 3.12.
+## Status
+
+Early version (0.1.0). Apple Silicon (macOS), CPU only, Python 3.12. The comparison of the methods in accuracy and speed is not published yet.
 
 ## Install
 
@@ -36,7 +50,7 @@ print(cafest.estimate("hierarchical", pair.ref, pair.rx, grid).f_hat)  # 2345.54
 
 ## More information
 
-- [docs/OVERVIEW.md](docs/OVERVIEW.md): how the package works, which methods are implemented here and which use SciPy, how test data is generated, references.
+- [docs/OVERVIEW.md](docs/OVERVIEW.md): how the package works, which methods are implemented here and which use SciPy, how test data is generated, related software, references.
 - [docs/API.md](docs/API.md): full description of `estimate`, `Result` and the method parameters.
 
 ## License
