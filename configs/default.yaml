@@ -1,5 +1,4 @@
 # Default experiment (full-size signals: 10000 samples at 600 kHz). Every knob of an experiment is here; methods read their parameters from `methods`.
-seed: 20210501
 reps: 100
 shift_range_hz: [0.0, 10000.0]
 signal: {modulation: msk, fs: 600000.0, bitrate: 9600.0, n: 10000, f0: 30000.0, snr_db: 10.0, noisy: rx}

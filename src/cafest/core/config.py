@@ -66,7 +66,6 @@ class MethodCfg:
 
 @dataclass
 class ExperimentConfig:
-    seed: int = 20210501
     reps: int = 100
     shift_range_hz: tuple = (0.0, 10000.0)
     signal: SignalCfg = field(default_factory=SignalCfg)
@@ -98,7 +97,6 @@ class ExperimentConfig:
         if extra:
             raise ValueError(f"unknown top-level keys: {sorted(extra)}")
         cfg = cls(
-            seed=int(d.get("seed", 20210501)),
             reps=int(d.get("reps", 100)),
             shift_range_hz=tuple(d.get("shift_range_hz", (0.0, 10000.0))),
             signal=_build(SignalCfg, d.get("signal"), "signal"),

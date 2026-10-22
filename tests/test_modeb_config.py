@@ -140,5 +140,5 @@ def test_config_builds_signal_spec_and_runs_an_experiment():
     cfg = cfgmod.ExperimentConfig.from_dict(
         {"signal": {"n": 200, "snr_db": 20.0}, "grid": {"f_min": 0, "f_max": 3000, "df": 100.0}})
     spec = cfg.signal_spec(shift=1234.4, delay=0.3)
-    p = generate(spec, seed=cfg.seed)
+    p = generate(spec, seed=1)
     assert cafest.estimate("czt", p.ref, p.rx, cfg.grid_spec()).f_hat == 1200.0

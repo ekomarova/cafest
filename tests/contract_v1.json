@@ -32,7 +32,6 @@
    "noisy"
   ],
   "top_level": [
-   "seed",
    "reps",
    "shift_range_hz",
    "signal",
