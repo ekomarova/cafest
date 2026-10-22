@@ -64,6 +64,8 @@ Inputs are converted to `complex128`. Sign convention: `A(tau, f) = sum_k s2[k +
 | `capon-sample` | Capon spectrum (sample autocorrelation matrix) | A (B: two-stage) | `order` or `order_frac` |
 | `music` | MUSIC around the coarse peak | A (B: two-stage) | `order`, `q`, `driver` (`svd` or `eigh`) |
 
+`diagnostics["implementation"]` tells who implements a method: `library` for the methods that are a library call (`fft-unpadded`, `fft-zeropad`, `czt`), `package` for the methods whose algorithm is written in this package (these may call library routines such as FFT or SVD inside).
+
 Two-stage means: in mode B the method first finds the lag with a coarse `fft-unpadded` search over `lags`, then refines at that lag.
 
 The first six methods give the CAF on the grid, so their accuracy is limited by `df`. The others refine the peak between grid nodes.
