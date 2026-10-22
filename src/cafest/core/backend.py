@@ -126,3 +126,8 @@ def solve(a, b) -> np.ndarray:
 def matmul(a, b) -> np.ndarray:
     counters.matmul_calls += 1
     return as_c128(a) @ as_c128(b)
+
+
+def fftfreq(n: int, d: float = 1.0) -> np.ndarray:
+    """Frequency axis of an n-point FFT with sample spacing d (axis helper, not a transform)."""
+    return _sfft.fftfreq(int(n), d=d)

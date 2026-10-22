@@ -15,13 +15,14 @@ def _pair(shift, n=10000, snr=20.0, seed=4, delay=0.3):
     return generate(SignalSpec(n=n, snr_db=snr, shift=shift, delay=delay), seed=seed)
 
 
-@pytest.mark.parametrize("method,kw", [("hierarchical", {}), ("capon-burg", {}), ("music", {}), ("capon-burg", {"acm": "burg"}), ("hierarchical", {"coarse": "parabolic-interp"})])
+@pytest.mark.parametrize("method,kw,tol", [("hierarchical", {}, 0.6), ("capon-sample", {"order": 200}, 0.6), ("music", {"order": 200}, 0.6),
+                                           ("capon-burg", {}, 6.0), ("hierarchical", {"coarse": "parabolic-interp"}, 0.6)])
 @pytest.mark.parametrize("shift", [5004.37, -312.6, 30.2])
-def test_peak_is_at_plus_shift_d12(method, kw, shift):
-    """One convention for all methods (also e(f) of Capon/MUSIC): a positive shift gives a positive frequency, negative a negative."""
+def test_peak_is_at_plus_shift_d12(method, kw, tol, shift):
+    """One convention for all methods (also e(f) of Capon/MUSIC): a positive shift gives a positive frequency, negative a negative.
+    capon-burg (Burg) is an order of magnitude less accurate (about 40x the CRB, in the order scan on the development set), hence the loose tolerance."""
     p = _pair(shift)
     r = cafest.estimate(method, p.ref, p.rx, GRID, **kw)
-    tol = 3.0 if kw.get("acm") == "burg" else 0.6
     assert abs(r.f_hat - shift) < tol
 
 
@@ -54,21 +55,26 @@ def test_refinement_window_follows_max_of_50hz_and_one_coarse_bin():
     assert r.diagnostics["n_fine"] == 2 * 5000 + 1
 
 
-def test_capon_burg_music_defaults_use_the_legacy_order_constants_and_record_the_signal_dimension():
-    p = _pair(2000.0, n=9900)
-    assert cafest.estimate("capon-burg", p.ref, p.rx, GRID).diagnostics["order"] == 110       # N / 90
+def test_capon_burg_music_orders_follow_the_frozen_fractions_and_the_code_variant():
+    p = _pair(2000.0, n=2200)
+    assert cafest.estimate("capon-burg", p.ref, p.rx, GRID).diagnostics["order"] == 11                       # 0.005 N (Burg, frozen)
+    assert cafest.estimate("capon-sample", p.ref, p.rx, GRID).diagnostics["order"] == 110               # 0.05 N
     d = cafest.estimate("music", p.ref, p.rx, GRID).diagnostics
-    assert d["order"] == 90 and d["signal_dim"] == 1                                  # N / 110, one tone
+    assert d["order"] == 110 and d["signal_dim"] == 1                                                # 0.05 N, one tone
+    assert cafest.estimate("capon-burg", p.ref, p.rx, GRID, code_variant=True).diagnostics["order"] == 24     # code variant N/90
+    assert cafest.estimate("music", p.ref, p.rx, GRID, code_variant=True).diagnostics["order"] == 20     # code variant N/110
+    assert cafest.estimate("music", p.ref, p.rx, GRID, order_frac=0.02).diagnostics["order"] == 44
+    assert cafest.estimate("music", p.ref, p.rx, GRID, order=33, order_frac=0.02).diagnostics["order"] == 33
 
 
 def test_music_svd_and_eigh_drivers_agree_through_the_api():
     p = _pair(777.7, n=5000)
-    a = cafest.estimate("music", p.ref, p.rx, GRID, driver="svd")
-    b = cafest.estimate("music", p.ref, p.rx, GRID, driver="eigh")
+    a = cafest.estimate("music", p.ref, p.rx, GRID, driver="svd", order=100)
+    b = cafest.estimate("music", p.ref, p.rx, GRID, driver="eigh", order=100)
     assert a.f_hat == pytest.approx(b.f_hat, abs=0.011)
 
 
-@pytest.mark.parametrize("method", ["hierarchical", "capon-burg", "music"])
+@pytest.mark.parametrize("method", ["hierarchical", "capon-sample", "music"])
 def test_mode_b_finds_delay_and_shift(method):
     m, delay, shift = 2000, 37, 1234.4
     ref = generate(SignalSpec(n=m), seed=3).ref_clean

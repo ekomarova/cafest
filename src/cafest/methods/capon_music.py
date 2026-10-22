@@ -4,7 +4,8 @@ References (numbered as in docs/OVERVIEW.md): Capon 1969 [2], Schmidt 1986 [3], 
 
 Stage 1: coarse estimate f_c = peak of fft-unpadded (parameter k = block-sum window). Stage 2: pseudo-spectrum of the product
 x = rx conj(ref) on f_c +- w with step `step_hz` (config: refine), w = max(halfwidth_hz, halfwidth_min_bins * coarse bin).
-Matrix order p: legacy constants N/90 (Capon) and N/110 (MUSIC) unless `order` is given.
+Matrix order p: `order`, or round(order_frac * N); with neither, the fraction FROZEN_ORDER_FRAC (chosen by a scan on a development data set and fixed before the evaluation runs);
+`code_variant=True` selects the matrix orders N/90 (Capon) and N/110 (MUSIC) used by an earlier implementation, for comparison.
 No diagonal loading (a pure noise-free tone makes R singular and the solve raises; use finite SNR).
 """
 
@@ -30,17 +31,31 @@ def _coarse(s1, s2, grid, stages, k):
     return res.f_hat, res.diagnostics["bin_hz"]
 
 
-@register("capon-burg", PACKAGE, "Capon refinement around the coarse fft-unpadded peak (mode B: coarse fft-unpadded over lags, then this)", refine=True)
-def capon_burg(s1, s2, grid, *, stages, k=1, order=None, acm="sample", halfwidth_hz=50.0, halfwidth_min_bins=1.0, step_hz=0.01, **_):
+FROZEN_ORDER_FRAC = {"capon-burg": 0.005, "capon-sample": 0.05, "music": 0.05}     # chosen by a scan on a development data set (rule fixed before the scan)
+CODE_VARIANT_ORDER_DIVISOR = {"capon-burg": 90, "capon-sample": 90, "music": 110}            # orders N/90, N/110 of an earlier implementation (code variant)
+
+
+def _order(method: str, n: int, order, order_frac, code_variant: bool) -> int:
+    """Matrix order: explicit `order`; else round(order_frac * N); else the earlier implementation's constant if code_variant; else the frozen fraction."""
+    if order is not None:
+        return int(order)
+    if order_frac is not None:
+        return max(2, int(round(float(order_frac) * n)))
+    if code_variant:
+        return max(2, n // CODE_VARIANT_ORDER_DIVISOR[method])
+    return max(2, int(round(FROZEN_ORDER_FRAC[method] * n)))
+
+
+def _capon_burg(method, s1, s2, grid, stages, k, order, order_frac, code_variant, acm, halfwidth_hz, halfwidth_min_bins, step_hz):
     n = s1.shape[0]
     f_c, bin_hz = _coarse(s1, s2, grid, stages, k)
-    p = int(order) if order is not None else max(2, n // 90)
+    p = _order(method, n, order, order_frac, code_variant)
     with stages("pre"):
         x = s2 * np.conj(s1)
         freqs = fine_grid(grid, f_c, bin_hz, halfwidth_hz, halfwidth_min_bins, step_hz)
-    with stages("fft"):
-        r = spectral.acm_sample(x, p) if acm == "sample" else None
     if acm == "sample":
+        with stages("fft"):
+            r = spectral.acm_sample(x, p)
         with stages("pre"):
             rm = spectral.toeplitz_hermitian(r)
         with stages("mid"):
@@ -57,12 +72,27 @@ def capon_burg(s1, s2, grid, *, stages, k=1, order=None, acm="sample", halfwidth
                   pk.astype(backend.DTYPE))
 
 
+@register("capon-burg", PACKAGE, "Capon (Burg AR + Musicus formula) around the coarse fft-unpadded peak (mode B: coarse fft-unpadded over lags)",
+          refine=True)
+def capon_burg(s1, s2, grid, *, stages, k=1, order=None, order_frac=None, code_variant=False, acm="burg", halfwidth_hz=50.0,
+       halfwidth_min_bins=1.0, step_hz=0.01, **_):
+    return _capon_burg("capon-burg", s1, s2, grid, stages, k, order, order_frac, code_variant, acm, halfwidth_hz, halfwidth_min_bins, step_hz)
+
+
+@register("capon-sample", PACKAGE, "Capon from the biased sample autocorrelation matrix (as in an earlier implementation), reported separately",
+          refine=True)
+def capon_sample(s1, s2, grid, *, stages, k=1, order=None, order_frac=None, code_variant=False, halfwidth_hz=50.0,
+              halfwidth_min_bins=1.0, step_hz=0.01, **_):
+    return _capon_burg("capon-sample", s1, s2, grid, stages, k, order, order_frac, code_variant, "sample", halfwidth_hz, halfwidth_min_bins,
+               step_hz)
+
+
 @register("music", PACKAGE, "MUSIC refinement around the coarse fft-unpadded peak (mode B: coarse fft-unpadded over lags, then this)", refine=True)
-def music(s1, s2, grid, *, stages, k=1, order=None, q=0.3, nsig=None, driver="svd", halfwidth_hz=50.0, halfwidth_min_bins=1.0,
-       step_hz=0.01, **_):
+def music(s1, s2, grid, *, stages, k=1, order=None, order_frac=None, code_variant=False, q=0.3, nsig=None, driver="svd",
+       halfwidth_hz=50.0, halfwidth_min_bins=1.0, step_hz=0.01, **_):
     n = s1.shape[0]
     f_c, bin_hz = _coarse(s1, s2, grid, stages, k)
-    p = int(order) if order is not None else max(2, n // 110)
+    p = _order("music", n, order, order_frac, code_variant)
     with stages("pre"):
         x = s2 * np.conj(s1)
         freqs = fine_grid(grid, f_c, bin_hz, halfwidth_hz, halfwidth_min_bins, step_hz)
