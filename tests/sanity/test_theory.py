@@ -6,7 +6,7 @@ import pytest
 import cafest
 from cafest import GridSpec
 from cafest.core import crlb
-from sanity_common import FS, SPEC, pair, record, run, seed
+from sanity_common import FS, GRID, SPEC, pair, record, run, seed
 from reference.direct import caf_direct
 
 
@@ -161,6 +161,20 @@ def test_tone_bound_equals_numeric_fisher_matrix(n):
     # Fisher matrix of mu[n] = exp(j(w n + phi)) in complex noise: J = (2/sigma^2) Re(D^H D); agreement to double precision of the inverse
     assert abs(var_w / closed - 1) <= 1e-8
     assert abs(var_w / (12 / (snr * n * (n * n - 1))) - 0.5) <= 1e-8        # the constant 12 would be twice too large
+
+
+# Grid methods against the direct definition of the CAF (plain NumPy sum, reference/direct.py): every lag of the window, every grid frequency,
+# noisy signals, even and odd lengths, rx longer than the reference.
+@pytest.mark.parametrize("n", [64, 65])
+@pytest.mark.parametrize("m", [x for x in GRID if x.id != "block-decim-d8"], ids=repr)
+def test_grid_methods_equal_the_direct_definition_on_all_lags(m, n):
+    s1, s2 = pair("msk", n, shift=1234.5, snr_db=10.0, sd=seed(19, n), ext=8)
+    g = GridSpec(FS, 0.0, 10e3, 250.0)                           # 41 points, fs/df = 2400
+    lags = (-(n - 1), n + 15)
+    r = cafest.estimate(m.name, s1, s2, g, mode="B", lags=lags, keep_caf=True, **m.params)
+    ref = np.stack([caf_direct(s1, s2, g.freqs(), FS, lag) for lag in range(lags[0], lags[1] + 1)])
+    # sums of at most 65 terms: rounding is ~1e-14 of the largest value; 1e-10 is the stated limit
+    assert np.max(np.abs(r.caf - ref)) / np.max(np.abs(ref)) <= 1e-10
 
 
 # block-decim: agreement with the direct CAF for d = 1, attenuation of the peak by block sums, admissible decimation, frequency step after decimation.

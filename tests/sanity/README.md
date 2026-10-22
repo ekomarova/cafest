@@ -25,7 +25,7 @@ All tests here carry the `sanity` marker automatically (`conftest.py`); slow one
 | `test_invariances.py` | common phase, amplitude scale, swapping the signals, conjugation, shifts by whole bins and grid steps |
 | `test_edge_cases.py` | zero and band-edge shifts, negative shifts, edges of the lag window, short and odd lengths, input dtype and layout, `block-decim` lengths |
 | `test_noise.py` | Monte-Carlo with noise (slow): bias, agreement of equivalent methods, comparison with the tone bound, trends with SNR and length, quantisation floor, SNR threshold |
-| `test_theory.py` | rectangular-window lobe and sidelobe, pseudo-spectrum peak and resolution of two tones, tone bound against a numeric Fisher matrix, `block-decim` attenuation law and admissible decimation, `hierarchical` search |
+| `test_theory.py` | rectangular-window lobe and sidelobe, pseudo-spectrum peak and resolution of two tones, tone bound against a numeric Fisher matrix, grid methods against the direct definition of the CAF on all lags, `block-decim` attenuation law and admissible decimation, `hierarchical` search |
 | `test_snapshots.py` | stored estimates of every method on three fixed scenarios (see below) |
 
 ## Method groups
