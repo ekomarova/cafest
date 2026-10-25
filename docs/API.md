@@ -36,7 +36,9 @@ estimate(method, s1, s2, grid, *, mode="A", lags=None, keep_caf=False, **params)
 | `keep_caf` | keep the computed CAF in `Result.caf` |
 | `**params` | method parameters (below) |
 
-Inputs are converted to `complex128`. Sign convention: `A(tau, f) = sum_k s2[k + tau] * conj(s1[k]) * exp(-2j*pi*f*k/fs)`, so a positive shift of `s2` gives a positive `f_hat`.
+Inputs are converted to `complex128` C-contiguous (`diagnostics["input_copied"]` is `True` if a copy was made). Sign convention: `A(tau, f) = sum_k s2[k + tau] * conj(s1[k]) * exp(-2j*pi*f*k/fs)`, so a positive shift of `s2` gives a positive `f_hat`. `s2` is zero-extended outside `[0, len(s2))`.
+
+Grid: `f_k = f_min + k*df`, both ends included. `fft-zeropad` needs `fs/df` integer and `f_min` a multiple of `df`; `block-decim` has its own rules (below); `czt`, `filterbank-*` and `hierarchical` have no such restrictions.
 
 ## `Result`
 
@@ -44,8 +46,22 @@ Inputs are converted to `complex128`. Sign convention: `A(tau, f) = sum_k s2[k +
 |---|---|
 | `f_hat` | estimated frequency shift, Hz |
 | `tau_hat` | mode B: lag of the maximum; mode A: `None` |
-| `caf` | the CAF if `keep_caf=True`: shape `(F,)` in mode A, `(n_lags, F)` in mode B |
-| `diagnostics` | dict: `implementation`, `mode`, per-stage times (`stage_time`), counts of FFT/CZT/SVD calls (`backend_counts`), method-specific values |
+| `caf` | the CAF if `keep_caf=True`: shape `(F,)` in mode A, `(n_lags, F)` in mode B. The frequency axis is the grid for the methods that compute the CAF on it; `fft-unpadded`, `parabolic-interp` and `three-bin-interp` return it on their own coarse band, `hierarchical`, `capon-burg`, `capon-sample` and `music` on the fine local grid around the peak |
+| `diagnostics` | dict, see below |
+
+### Diagnostics
+
+Always present:
+
+| key | meaning |
+|---|---|
+| `implementation` | `library` or `package`, see the methods section |
+| `mode` | `"A"` or `"B"` |
+| `input_copied` | whether the inputs were copied to `complex128` C-contiguous |
+| `stage_time` | seconds per stage: `pre`, `fft`, `mid`, `post` |
+| `backend_counts` | `fft_calls`, `fft_lengths` (list of `(n, batch, fwd or inv)`), `czt_calls`, `oaconv_calls`, `svd_calls`, `eigh_calls`, `solve_calls`, `matmul_calls` |
+
+Mode B adds `lags`, `n_lags` and `caf_bytes` (size of the CAF array). Two-stage methods add `two_stage=True`, `coarse_f_hat` and `coarse_tau`. Methods add their own keys (for example `nfft`, `n_blocks`, `order`, `d`). Peak memory is reported only through `caf_bytes` and the method keys (workspace sizes).
 
 ## Methods
 
@@ -74,9 +90,12 @@ The first six methods give the CAF on the grid, so their accuracy is limited by 
 
 - `cafest.core.signals`: `SignalSpec`, `generate(spec, seed)` produce test signal pairs (`msk`, `psk2`, `psk4`, `qam16`) with noise at a given SNR.
 - `cafest.core.crlb`: Cramér–Rao bounds for the frequency of a tone and for the cross-correlation estimator.
-- `cafest.core.config.load_config("configs/default.yaml")`: experiment description (signal, grid, methods and their parameters) from YAML.
-- `cafest.core.backend.configure(workers=N)`: number of FFT threads.
-- `cafest.build_info()`, `cafest.run_metadata()`: build type, library versions, platform; for recording with experiment results.
+- `cafest.core.config.load_config("configs/default.yaml")`: experiment description (signal, grid, methods and their parameters) from YAML. Top-level keys: `reps`, `shift_range_hz`, `signal` (`modulation`, `fs`, `bitrate`, `n`, `f0`, `snr_db`, `noisy`), `grid` (`f_min`, `f_max`, `df`), `refine` (`step_hz`, `halfwidth_hz`, `halfwidth_min_bins`, `code_variant_points`), `mode_b` (`lag_window`, `mem_budget_mb`), `backend` (`workers`), `methods` (list of `{name, params}`). Unknown keys are errors. The refinement half-window is `max(halfwidth_hz, halfwidth_min_bins * coarse bin)`.
+- `cafest.core.backend.configure(workers=N)`: number of FFT threads. All FFT, CZT, `oaconvolve`, SVD, `eigh`, solve and matmul calls go through `cafest.core.backend` (`complex128`, C-contiguous), which keeps the counters in `diagnostics`. BLAS threads (Accelerate on macOS) are set only through `VECLIB_MAXIMUM_THREADS` before the process starts.
+- `cafest.build_info()`, `cafest.run_metadata()`: build type, library versions, chip, cores, threads, git commit; for recording with experiment results.
+- `cafest.CONTRACT_VERSION`: version of the public interface. A change of the call, the result, the diagnostics keys, the config keys or the method registry bumps it together with `tests/contract_v1.json`.
+
+Randomness in the test signals goes only through `np.random.SeedSequence.spawn` (symbols, noise of the reference, noise of the received signal), so a seed reproduces a pair exactly.
 
 ## Grid rules of `block-decim`
 
