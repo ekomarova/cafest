@@ -1,6 +1,6 @@
 """block-decim: block-decimated cross-ambiguity function (published method, implemented from its description).
 
-Source: Loginov et al. 2013 [1] (eq. 5-12), after Stein 1981 [10] and Auslander (as cited in [1]); references are numbered
+Source: Loginov et al. 2013 [1] (eq. 5-12), after Stein 1981 [10]; references are numbered
 as in docs/OVERVIEW.md. The implementation follows the algorithm description:
   r_n[k] = rx[k+n] conj(ref[k])                       (sign convention: the peak is at +shift)
   rn[l]  = sum_{j<d} r_n[l d + j],  l = 0..L-1, L = floor(M/d)      (non-overlapping blocks, rectangular window)

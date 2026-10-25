@@ -149,15 +149,15 @@ def test_three_bin_interpolation_is_not_worse_than_the_parabola():
     assert res["jacobsen"] <= par and res["candan"] <= par
 
 
-def test_both_channels_noisy_against_the_deterministic_bound_and_the_stein_form():
+def test_both_channels_noisy_against_the_deterministic_bound_and_the_cross_term_form():
     data = _realisations(R8, N, 10.0, "both", 4)
     rm = _rmse(_errors("hierarchical", data))
-    det, stein = crlb.det_std_hz(FS, N, 10.0, 10.0), crlb.stein_form_std_hz(FS, N, 10.0, 10.0)
-    record("both-noisy", "hierarchical", {"rmse": rm, "crb_det": det, "stein_form": stein, "ratio_det": rm / det, "ratio_stein": rm / stein})
-    # true bound for a deterministic unknown signal (SNR_det = 1/(1/SNR1 + 1/SNR2) = 5); the 'Stein form' (SNR of the product of the two noisy signals)
+    det, cross_term = crlb.det_std_hz(FS, N, 10.0, 10.0), crlb.cross_term_form_std_hz(FS, N, 10.0, 10.0)
+    record("both-noisy", "hierarchical", {"rmse": rm, "crb_det": det, "cross_term_form": cross_term, "ratio_det": rm / det, "ratio_cross_term": rm / cross_term})
+    # true bound for a deterministic unknown signal (SNR_det = 1/(1/SNR1 + 1/SNR2) = 5); the 'cross-term form' (SNR of the product of the two noisy signals)
     # is the benchmark of the CAF-peak estimator, not a bound: earlier runs gave variance ratios of 0.95-1.04 to it, so 0.85-1.15 on the RMSE ratio
     assert rm >= (1 - 3 * _se(R8)) * det
-    assert 0.85 <= rm / stein <= 1.15
+    assert 0.85 <= rm / cross_term <= 1.15
 
 
 # Noiseless quantisation floor of the grid step, and the SNR below which large outliers appear.

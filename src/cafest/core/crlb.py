@@ -10,11 +10,11 @@ Scenarios:
         var(omega) = 6 / (SNR N (N^2 - 1)),   SNR = A^2 / sigma^2,  sigma^2 = E|w|^2.
       The constant is 6 for sigma^2 = E|w|^2 (it is 12 only if sigma^2 is the variance of ONE real component).
       Checked two ways: numeric Fisher matrix and Monte-Carlo (tests/test_crlb.py). The expression is the standard bound for a
-      tone (Rife and Boorstyn 1974 [12], Kay 1993 [13], numbered as in docs/OVERVIEW.md); it was not checked against the original texts.
+      tone (Rife and Boorstyn 1974 [11], Kay 1993 [12], numbered as in docs/OVERVIEW.md); it was not checked against the original texts.
   (b) both channels noisy, signal unknown (deterministic nuisance vector, 2N real parameters):
         var(omega) = 6 / (SNR_det N (N^2 - 1)),   SNR_det = 1 / (1/SNR1 + 1/SNR2)
       (numeric Fisher matrix; for equal SNR in both channels the variance is twice that of (a)).
-      The cross-term form (called "Stein form" in this module) with SNR_eff = 1 / (1/SNR1 + 1/SNR2 + 1/(SNR1 SNR2)) has an extra cross term; it equals the SNR of the
+      The cross-term form with SNR_eff = 1 / (1/SNR1 + 1/SNR2 + 1/(SNR1 SNR2)) has an extra cross term; it equals the SNR of the
       product x2 conj(x1) (the CAF input) and is kept as a separate benchmark; its constant is fixed here by the limit
       SNR1 -> inf => (a); the form was not checked against a primary source.
 """
@@ -45,7 +45,7 @@ def snr_det(snr1: float, snr2: float) -> float:
     return 1.0 / (1.0 / snr1 + 1.0 / snr2)
 
 
-def snr_stein(snr1: float, snr2: float) -> float:
+def snr_cross_term(snr1: float, snr2: float) -> float:
     """SNR_eff with the cross term 1/(SNR1 SNR2) (SNR of the product x2 conj(x1))."""
     return 1.0 / (1.0 / snr1 + 1.0 / snr2 + 1.0 / (snr1 * snr2))
 
@@ -55,17 +55,17 @@ def det_var_omega(n: int, snr1: float, snr2: float) -> float:
     return 6.0 / (snr_det(snr1, snr2) * n * (n * n - 1.0))
 
 
-def stein_form_var_omega(n: int, snr1: float, snr2: float) -> float:
-    """Scenario (b), 'Stein form' (cross-term SNR_eff): benchmark for the cross-correlation estimator, not the CRB."""
-    return 6.0 / (snr_stein(snr1, snr2) * n * (n * n - 1.0))
+def cross_term_form_var_omega(n: int, snr1: float, snr2: float) -> float:
+    """Scenario (b), 'cross-term form' (cross-term SNR_eff): benchmark for the cross-correlation estimator, not the CRB."""
+    return 6.0 / (snr_cross_term(snr1, snr2) * n * (n * n - 1.0))
 
 
 def det_std_hz(fs: float, n: int, snr1_db: float, snr2_db: float) -> float:
     return float(np.sqrt(det_var_omega(n, snr_lin(snr1_db), snr_lin(snr2_db))) * fs / (2.0 * np.pi))
 
 
-def stein_form_std_hz(fs: float, n: int, snr1_db: float, snr2_db: float) -> float:
-    return float(np.sqrt(stein_form_var_omega(n, snr_lin(snr1_db), snr_lin(snr2_db))) * fs / (2.0 * np.pi))
+def cross_term_form_std_hz(fs: float, n: int, snr1_db: float, snr2_db: float) -> float:
+    return float(np.sqrt(cross_term_form_var_omega(n, snr_lin(snr1_db), snr_lin(snr2_db))) * fs / (2.0 * np.pi))
 
 
 def t_rms(envelope: np.ndarray, fs: float) -> float:
