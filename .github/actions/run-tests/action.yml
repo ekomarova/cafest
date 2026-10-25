@@ -12,6 +12,5 @@ runs:
     - run: uv pip install dist/*.whl
       shell: bash
 
-    # the sanity suite (tests/sanity) is not part of CI for now
-    - run: uv run --no-sync pytest -q --ignore=tests/sanity
+    - run: uv run --no-sync pytest -q
       shell: bash
