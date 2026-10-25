@@ -56,7 +56,7 @@ Inputs are converted to `complex128`. Sign convention: `A(tau, f) = sum_k s2[k +
 | `czt` | chirp z-transform on the grid band | A, B | |
 | `filterbank-overlap-save` | filter bank + overlap-save convolution | A, B | `c`: section length factor (default 2) |
 | `filterbank-scipy` | filter bank + `scipy.signal.oaconvolve` | A, B | |
-| `block-decim` | block-decimated CAF (Loginov et al., 2013); grid rules below | A, B | `d`: decimation (default 8, `d=1` is the exact CAF) |
+| `block-decim` | block-decimated CAF; grid rules below | A, B | `d`: decimation (default 8, `d=1` is the exact CAF) |
 | `parabolic-interp` | parabolic interpolation of the peak of a coarse method | A (B: two-stage) | `base`: `fft-unpadded`, `fft-zeropad` or `czt` |
 | `three-bin-interp` | three-bin interpolation of the unpadded spectrum | A (B: two-stage) | `variant`: `jacobsen`, `candan`, `logparabola` |
 | `hierarchical` | coarse search, then a fine search in a narrow band | A (B: two-stage) | `coarse`, `fine`, `halfwidth_hz`, `step_hz` |
@@ -64,7 +64,7 @@ Inputs are converted to `complex128`. Sign convention: `A(tau, f) = sum_k s2[k +
 | `capon-sample` | Capon spectrum (sample autocorrelation matrix) | A (B: two-stage) | `order` or `order_frac` |
 | `music` | MUSIC around the coarse peak | A (B: two-stage) | `order`, `q`, `driver` (`svd` or `eigh`) |
 
-`diagnostics["implementation"]` tells who implements a method: `library` for the methods that are a library call (`fft-unpadded`, `fft-zeropad`, `czt`), `package` for the methods whose algorithm is written in this package (these may call library routines such as FFT or SVD inside).
+`diagnostics["implementation"]` tells who implements a method: `library` for the methods that are a library call (`fft-unpadded` with `k = 1`, `fft-zeropad`, `czt`), `package` for the methods whose algorithm is written in this package (these may call library routines such as FFT or SVD inside).
 
 Two-stage means: in mode B the method first finds the lag with a coarse `fft-unpadded` search over `lags`, then refines at that lag.
 
