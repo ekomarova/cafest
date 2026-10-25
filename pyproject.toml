@@ -22,7 +22,18 @@ dev = ["pytest", "pyperf", "cmake", "ninja", "pybind11", "scikit-build-core"]
 [tool.scikit-build]
 wheel.packages = ["src/cafest"]
 cmake.build-type = "Release"
+
+[[tool.scikit-build.overrides]]
+if.platform-system = "^darwin"
 cmake.args = ["--preset=macos-arm64-release"]
+
+[[tool.scikit-build.overrides]]
+if.platform-system = "^linux"
+cmake.args = ["--preset=linux-release"]
+
+[[tool.scikit-build.overrides]]
+if.platform-system = "^win"
+cmake.args = ["--preset=windows-release"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

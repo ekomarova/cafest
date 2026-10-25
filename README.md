@@ -24,7 +24,7 @@ Two modes: known delay (mode A) and unknown delay with a search over a window of
 
 ## Status
 
-Early version (0.1.0). Apple Silicon (macOS), CPU only, Python 3.12. The comparison of the methods in accuracy and speed is not published yet.
+Early version (0.1.0). CPU only, Python 3.12. Developed on Apple Silicon (macOS); built and tested in CI on Linux and Windows (x86-64). The comparison of the methods in accuracy and speed is not published yet.
 
 ## Install
 

@@ -79,7 +79,7 @@ Open-source programs that compute a cross-ambiguity function (CAF) or a similar 
 
 ## Platform
 
-Tested on Apple Silicon (macOS, arm64), CPU only, Python 3.12. Windows, Linux and GPU are not supported yet.
+Developed on Apple Silicon (macOS, arm64); built and tested in CI on Linux and Windows (x86-64). CPU only, Python 3.12. GPU is not supported yet.
 
 Dependencies: `numpy`, `scipy`, `pyyaml`. The C++ extension (filter-bank kernel) is built with CMake and pybind11 (C++17).
 

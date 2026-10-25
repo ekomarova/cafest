@@ -1,0 +1,17 @@
+name: Run tests
+description: Build the wheel, install it and run pytest against it
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/build-wheel
+
+    - run: uv sync --locked --no-install-project
+      shell: bash
+
+    - run: uv pip install dist/*.whl
+      shell: bash
+
+    # the sanity suite (tests/sanity) is not part of CI for now
+    - run: uv run --no-sync pytest -q --ignore=tests/sanity
+      shell: bash
