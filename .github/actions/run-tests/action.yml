@@ -6,7 +6,7 @@ runs:
   steps:
     - uses: ./.github/actions/build-wheel
 
-    - run: uv sync --locked --no-install-project
+    - run: uv sync --locked --no-install-project --extra validation
       shell: bash
 
     - run: uv pip install dist/*.whl
