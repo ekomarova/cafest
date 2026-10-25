@@ -88,14 +88,14 @@ The first six methods give the CAF on the grid, so their accuracy is limited by 
 
 ## Other tools
 
-- `cafest.core.signals`: `SignalSpec`, `generate(spec, seed)` produce test signal pairs (`msk`, `psk2`, `psk4`, `qam16`) with noise at a given SNR.
-- `cafest.core.crlb`: Cramér–Rao bounds for the frequency of a tone and for the cross-correlation estimator.
-- `cafest.core.config.load_config("configs/default.yaml")`: experiment description (signal, grid, methods and their parameters) from YAML. Top-level keys: `reps`, `shift_range_hz`, `signal` (`modulation`, `fs`, `bitrate`, `n`, `f0`, `snr_db`, `noisy`), `grid` (`f_min`, `f_max`, `df`), `refine` (`step_hz`, `halfwidth_hz`, `halfwidth_min_bins`, `code_variant_points`), `mode_b` (`lag_window`, `mem_budget_mb`), `backend` (`workers`), `methods` (list of `{name, params}`). Unknown keys are errors. The refinement half-window is `max(halfwidth_hz, halfwidth_min_bins * coarse bin)`.
-- `cafest.core.backend.configure(workers=N)`: number of FFT threads. All FFT, CZT, `oaconvolve`, SVD, `eigh`, solve and matmul calls go through `cafest.core.backend` (`complex128`, C-contiguous), which keeps the counters in `diagnostics`. BLAS threads (Accelerate on macOS) are set only through `VECLIB_MAXIMUM_THREADS` before the process starts.
-- `cafest.build_info()`, `cafest.run_metadata()`: build type, library versions, chip, cores, threads, git commit; for recording with experiment results.
-- `cafest.CONTRACT_VERSION`: version of the public interface. A change of the call, the result, the diagnostics keys, the config keys or the method registry bumps it together with `tests/contract_v1.json`.
-
-Randomness in the test signals goes only through `np.random.SeedSequence.spawn` (symbols, noise of the reference, noise of the received signal), so a seed reproduces a pair exactly.
+| tool | what it does |
+|---|---|
+| `cafest.core.signals`: `SignalSpec`, `generate(spec, seed)` | test signal pairs (`msk`, `psk2`, `psk4`, `qam16`) with noise at a given SNR; randomness only through `np.random.SeedSequence.spawn` (symbols, noise of the reference, noise of the received signal), so a seed reproduces a pair |
+| `cafest.core.crlb` | Cramér–Rao bounds for the frequency of a tone and for the cross-correlation estimator |
+| `cafest.core.config.load_config("configs/default.yaml")` | experiment description from YAML; unknown keys are errors. Keys: `reps`, `shift_range_hz`, `signal` (`modulation`, `fs`, `bitrate`, `n`, `f0`, `snr_db`, `noisy`), `grid` (`f_min`, `f_max`, `df`), `refine` (`step_hz`, `halfwidth_hz`, `halfwidth_min_bins`, `code_variant_points`; half-window = `max(halfwidth_hz, halfwidth_min_bins * coarse bin)`), `mode_b` (`lag_window`, `mem_budget_mb`), `backend` (`workers`), `methods` (list of `{name, params}`) |
+| `cafest.core.backend.configure(workers=N)` | number of FFT threads. All FFT, CZT, `oaconvolve`, SVD, `eigh`, solve and matmul calls go through `cafest.core.backend` (`complex128`, C-contiguous), which keeps the counters in `diagnostics`. BLAS threads (Accelerate on macOS) are set only through `VECLIB_MAXIMUM_THREADS` before the process starts |
+| `cafest.build_info()`, `cafest.run_metadata()` | build type, library versions, chip, cores, threads, git commit; for recording with experiment results |
+| `cafest.CONTRACT_VERSION` | version of the public interface; a change of the call, the result, the diagnostics keys, the config keys or the method registry bumps it together with `tests/contract_v1.json` |
 
 ## Grid rules of `block-decim`
 
