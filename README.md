@@ -26,6 +26,12 @@ Two modes: known delay (mode A) and unknown delay with a search over a window of
 
 Early version (0.1.0). CPU only, Python 3.12. Developed on Apple Silicon (macOS); built and tested in CI on Linux and Windows (x86-64). The comparison of the methods in accuracy and speed is not published yet.
 
+## Limitations
+
+- Tested only on Apple Silicon (macOS, CPU), Python 3.12; Windows, Linux and GPU are not supported yet.
+- `capon-burg` is a poor estimator for this task; `capon-sample` and `music` are slow (a few seconds per call at N = 10000).
+- Results come from simulation on synthetic signals with white noise. See "Known limitations" in [docs/OVERVIEW.md](docs/OVERVIEW.md) and "Known behaviours" in [docs/API.md](docs/API.md).
+
 ## Install
 
 ```
@@ -52,6 +58,11 @@ print(cafest.estimate("hierarchical", pair.ref, pair.rx, grid).f_hat)  # 2345.54
 
 - [docs/OVERVIEW.md](docs/OVERVIEW.md): how the package works, which methods are implemented here and which use SciPy, how test data is generated, related software, references.
 - [docs/API.md](docs/API.md): full description of `estimate`, `Result` and the method parameters.
+- [tests/sanity/README.md](tests/sanity/README.md): quick acceptance tests with known answers (`pytest -m sanity`), what they check and how to read them.
+
+## References and credits
+
+The methods are implementations of published algorithms; the sources are listed in [docs/OVERVIEW.md](docs/OVERVIEW.md). This package is independent and is not affiliated with the authors of the cited works.
 
 ## License
 

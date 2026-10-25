@@ -70,15 +70,15 @@ def test_b_numeric_matches_deterministic_closed_form_and_limits():
     num = crlb.crlb_b_numeric(s, 1e-10, 0.1)
     assert abs(num / crlb.tone_var_omega(48, 10.0) - 1.0) < 1e-6
     assert abs(crlb.det_var_omega(48, 1e12, 10.0) / crlb.tone_var_omega(48, 10.0) - 1.0) < 1e-9
-    assert abs(crlb.stein_form_var_omega(48, 1e12, 10.0) / crlb.tone_var_omega(48, 10.0) - 1.0) < 1e-9
+    assert abs(crlb.cross_term_form_var_omega(48, 1e12, 10.0) / crlb.tone_var_omega(48, 10.0) - 1.0) < 1e-9
     # equal SNR: unknown signal doubles the variance, factor (L+P)/(LP) = 2
     assert crlb.crlb_b_numeric(s, 0.1, 0.1) / crlb.tone_var_omega(48, 10.0) == pytest.approx(2.0, rel=1e-9)
 
 
-def test_stein_form_has_a_cross_term_and_is_looser_at_low_snr():
+def test_cross_term_form_has_a_cross_term_and_is_looser_at_low_snr():
     r = 10 ** (-0.5)
-    assert crlb.stein_form_var_omega(100, r, r) / crlb.det_var_omega(100, r, r) == pytest.approx(1 + 1 / (2 * r), rel=1e-12)
-    assert crlb.stein_form_var_omega(100, 1000.0, 1000.0) / crlb.det_var_omega(100, 1000.0, 1000.0) == pytest.approx(1.0005, rel=1e-9)
+    assert crlb.cross_term_form_var_omega(100, r, r) / crlb.det_var_omega(100, r, r) == pytest.approx(1 + 1 / (2 * r), rel=1e-12)
+    assert crlb.cross_term_form_var_omega(100, 1000.0, 1000.0) / crlb.det_var_omega(100, 1000.0, 1000.0) == pytest.approx(1.0005, rel=1e-9)
 
 
 # ------------------------------------------------------------- Monte-Carlo efficiency (tools/experiments/mc_crlb.py, R = 2000)
@@ -111,13 +111,13 @@ def test_factor_twelve_convention_would_be_rejected():
 
 @pytest.mark.slow
 @pytest.mark.parametrize("snr_db", [0.0, 5.0, 20.0, 30.0])
-def test_both_noisy_cross_correlation_follows_the_stein_form_not_the_deterministic_bound(snr_db):
+def test_both_noisy_cross_correlation_follows_the_cross_term_form_not_the_deterministic_bound(snr_db):
     n, reps = 2000, 2000
     v = _mc(n, snr_db, "both", reps)
     se = np.sqrt(2.0 / (reps - 1))
-    ratio_stein = v / crlb.stein_form_std_hz(FS, n, snr_db, snr_db) ** 2
+    ratio_cross_term = v / crlb.cross_term_form_std_hz(FS, n, snr_db, snr_db) ** 2
     ratio_det = v / crlb.det_std_hz(FS, n, snr_db, snr_db) ** 2
-    assert abs(ratio_stein - 1.0) < 3 * se + 0.01
+    assert abs(ratio_cross_term - 1.0) < 3 * se + 0.01
     assert ratio_det > 1 - 3 * se                                           # the true CRB is never beaten
     if snr_db == 0.0:
         assert ratio_det > 1.3                                              # clear gap to the deterministic bound at 0 dB

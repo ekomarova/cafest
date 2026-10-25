@@ -18,8 +18,10 @@ tests/test_legacy_compat.py
 tests/test_gpu_indexing_emulation.py
 reference/legacy_compat.py
 reference/legacy_gpu_emul.py
-tests/sanity/snapshots
-tests/sanity/results
-tests/sanity/EXPECTATIONS.md
 tests/golden/
 tools/legacy/
+
+# sanity run output
+tests/sanity/results/
+tests/sanity/EXPECTATIONS.md
+tests/sanity/snapshots/

@@ -31,7 +31,7 @@ estimate(method, s1, s2, grid, *, mode="A", lags=None, keep_caf=False, **params)
 | `s1` | reference (template), 1-D |
 | `s2` | received signal, 1-D |
 | `grid` | `GridSpec(fs, f_min, f_max, df)`: sampling rate and the frequency grid, both ends included |
-| `mode` | `"A"`: delay known, `s1` and `s2` have equal length. `"B"`: delay unknown, search over `lags` |
+| `mode` | `"A"`: delay known, `s1` and `s2` have equal length; if the lag is known and `s2` is longer, pass the aligned segment `s2[lag:lag + len(s1)]`. `"B"`: delay unknown, search over `lags` |
 | `lags` | mode B: `(lo, hi)`, window of integer lags |
 | `keep_caf` | keep the computed CAF in `Result.caf` |
 | `**params` | method parameters (below) |
@@ -51,12 +51,12 @@ Inputs are converted to `complex128`. Sign convention: `A(tau, f) = sum_k s2[k +
 
 | name | what it does | modes | main parameters |
 |---|---|---|---|
-| `fft-unpadded` | FFT of the product without zero padding | A, B | `k`: block-averaging window (default 1) |
+| `fft-unpadded` | FFT of the product without zero padding | A, B | `k`: block-summation window, `k` consecutive samples of the product are summed (default 1: none) |
 | `fft-zeropad` | FFT with zero padding to the grid step; needs `fs/df` integer | A, B | |
 | `czt` | chirp z-transform on the grid band | A, B | |
 | `filterbank-overlap-save` | filter bank + overlap-save convolution | A, B | `c`: section length factor (default 2) |
 | `filterbank-scipy` | filter bank + `scipy.signal.oaconvolve` | A, B | |
-| `block-decim` | block-decimated CAF (Loginov et al., 2013) | A, B | `d`: decimation (default 8, `d=1` is the exact CAF) |
+| `block-decim` | block-decimated CAF; grid rules below | A, B | `d`: decimation (default 8, `d=1` is the exact CAF) |
 | `parabolic-interp` | parabolic interpolation of the peak of a coarse method | A (B: two-stage) | `base`: `fft-unpadded`, `fft-zeropad` or `czt` |
 | `three-bin-interp` | three-bin interpolation of the unpadded spectrum | A (B: two-stage) | `variant`: `jacobsen`, `candan`, `logparabola` |
 | `hierarchical` | coarse search, then a fine search in a narrow band | A (B: two-stage) | `coarse`, `fine`, `halfwidth_hz`, `step_hz` |
@@ -64,7 +64,7 @@ Inputs are converted to `complex128`. Sign convention: `A(tau, f) = sum_k s2[k +
 | `capon-sample` | Capon spectrum (sample autocorrelation matrix) | A (B: two-stage) | `order` or `order_frac` |
 | `music` | MUSIC around the coarse peak | A (B: two-stage) | `order`, `q`, `driver` (`svd` or `eigh`) |
 
-`diagnostics["implementation"]` tells who implements a method: `library` for the methods that are a library call (`fft-unpadded`, `fft-zeropad`, `czt`), `package` for the methods whose algorithm is written in this package (these may call library routines such as FFT or SVD inside).
+`diagnostics["implementation"]` tells who implements a method: `library` for the methods that are a library call (`fft-unpadded` with `k = 1`, `fft-zeropad`, `czt`), `package` for the methods whose algorithm is written in this package (these may call library routines such as FFT or SVD inside).
 
 Two-stage means: in mode B the method first finds the lag with a coarse `fft-unpadded` search over `lags`, then refines at that lag.
 
@@ -78,6 +78,28 @@ The first six methods give the CAF on the grid, so their accuracy is limited by 
 - `cafest.core.backend.configure(workers=N)`: number of FFT threads.
 - `cafest.build_info()`, `cafest.run_metadata()`: build type, library versions, platform; for recording with experiment results.
 
+## Grid rules of `block-decim`
+
+With decimation `d` the FFT of the block sums has `L' = fs/(d*df)` points. The grid must satisfy:
+
+- `fs/(d*df)` is an integer (not `fs/df`);
+- `fs/(d*df) >= floor(len(s1)/d)`: `df` is not coarser than the decimated resolution;
+- `f_min` is a multiple of `df`;
+- the whole band lies inside `[-fs/(2d), fs/(2d)]`, otherwise the method refuses it (aliasing after decimation).
+
+The peak is attenuated by `sin(pi f d/fs) / (d sin(pi f/fs))` at the frequency `f` of the tone, so large `d` suits only small shifts.
+
+## Known behaviours
+
+Properties of the methods found in the sanity tests (`tests/sanity/`). None of them is a defect; they matter when choosing parameters.
+
+- **Lag bias of the plain CAF (mode B).** The CAF is the plain sum over the overlap of `s1` and zero-extended `s2`. A lag with a longer overlap adds terms, so for short, strongly oversampled signals (MSK at 62.5 samples per bit, N = 2000) the maximum can fall one sample towards lag 0: for a delay of 7, `tau_hat` was 6. PSK2 does not show it. It disappears when `s2` is long enough that the whole of `s1` overlaps at every lag in the window.
+- **Refiners pick the lag with the unpadded coarse stage.** For MSK with a shift between FFT bins the lag curve of that stage is flat (0.65% over 2 samples at 26 samples per bit) and scalloping moves its maximum: `tau_hat` can be 2 samples off, and the refined frequency is then taken at that lag. The grid methods (`fft-zeropad`, `czt`, `filterbank-*`, `block-decim`) find the lag from the fine grid.
+- **`parabolic-interp` on the unpadded spectrum** is biased: up to 0.234 bin without noise (rectangular window). On a fine grid (`fft-zeropad`/`czt` base, step much smaller than the main lobe) the bias is negligible.
+- **`three-bin-interp`:** `jacobsen` and `candan` assume a tone that fills the whole frame; their error is below 5e-6 bin then, but about 0.006 bin when the tone covers 96% of the frame and 0.14 bin at 75%. `logparabola` is exact only for a Gaussian peak: on a rectangular-window spectrum it is biased by up to 0.166 bin, and on a tone exactly on a bin it divides rounding noise (offset up to 0.01 bin).
+- **`capon-burg`, `capon-sample`, `music`** use the autocorrelation of one record. Two tones half a resolution cell apart (0.5 fs/N) are not resolved at N = 256, 30 dB (orders 24-128); with the exact covariance `music` would resolve them.
+- **`signals.generate(spec, seed)`:** pass an int or a list as `seed`. A `SeedSequence` object is advanced by the call, so reusing one object gives different symbols.
+
 ## Errors
 
-An unknown method raises `KeyError`. Wrong shapes, lags outside `[-(M-1), N-1]` and grids that a method cannot use (for example `fs/df` not an integer for `fft-zeropad`) raise `ValueError`.
+An unknown method raises `KeyError`. Wrong shapes, lags outside `[-(M-1), N-1]` and grids that a method cannot use (for example `fs/df` not an integer for `fft-zeropad`, `fs/(d*df)` not an integer or a band beyond `fs/(2d)` for `block-decim`) raise `ValueError`.

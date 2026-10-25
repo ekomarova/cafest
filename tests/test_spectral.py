@@ -1,4 +1,4 @@
-"""Capon (capon-burg) and MUSIC (music) numerics against the independent Spectrum library [14] and analytic controls.
+"""Capon (capon-burg) and MUSIC (music) numerics against the independent Spectrum library [13] and analytic controls.
 
 Spectrum is a dev extra (pip install cafest[validation]); tools/experiments/compare_with_spectrum.py prints the full comparison table
 (its output goes to docs/logs/). The two formulations differ in the points listed in the comments of the tests below.
@@ -66,7 +66,7 @@ def test_end_to_end_peak_positions_agree_with_spectrum(n, fr, snr):
 
 
 def test_spectrum_music_axis_quirk_is_documented():
-    """Spectrum 0.10.0 [14]: the non-negative half of the MUSIC output axis is shifted by one bin (DC missing)."""
+    """Spectrum 0.10.0 [13]: the non-negative half of the MUSIC output axis is shifted by one bin (DC missing)."""
     n = np.arange(512)
     x = np.exp(2j * np.pi * 0.25 * n) + 1e-3 * np.random.default_rng(1).standard_normal(512)
     from spectrum import music
