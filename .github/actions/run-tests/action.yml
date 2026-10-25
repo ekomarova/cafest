@@ -12,5 +12,5 @@ runs:
     - run: uv pip install dist/*.whl
       shell: bash
 
-    - run: uv run --no-sync pytest -q
+    - run: uv run --no-sync pytest -q -rs
       shell: bash
