@@ -1,4 +1,4 @@
-name: Linux-Wheel
+name: Linux
 
 on:
   pull_request:
