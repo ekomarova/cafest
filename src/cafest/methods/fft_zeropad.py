@@ -2,17 +2,34 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
 from ..core import backend
-from ..core.api import LIBRARY, Result, register
+from ..core.api import LIBRARY, Result, Stages, register
+from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
 from . import common
 
 
-@register("fft-zeropad", LIBRARY, "FFT with zero padding to bin spacing df (mode B: one nfft = fs/df FFT per lag, naive baseline)",
-          modes=("A", "B"))
-def fft_zeropad(s1, s2, grid, *, stages, lags=None, mem_budget_mb=256.0, **_):
+@register(
+    "fft-zeropad",
+    LIBRARY,
+    "FFT with zero padding to bin spacing df (mode B: one nfft = fs/df FFT per lag, naive baseline)",
+    modes=("A", "B"),
+)
+def fft_zeropad(
+    s1: np.ndarray,
+    s2: np.ndarray,
+    grid: GridSpec,
+    *,
+    stages: Stages,
+    lags: tuple[int, int] | None = None,
+    mem_budget_mb: float = 256.0,
+    **_: Any,
+) -> Result:
+    """Peak of the FFT zero padded to fs/df points (mode B: one FFT per lag)."""
     n = s1.shape[0]
     nfft = grid.nfft
     if n > nfft:
@@ -34,7 +51,7 @@ def fft_zeropad(s1, s2, grid, *, stages, lags=None, mem_budget_mb=256.0, **_):
             i, j = argmax_abs_2d(caf)
         return Result(float(grid.freqs()[j]), float(lo + i), {"nfft": nfft, "lags_per_chunk": step}, caf)
     with stages("pre"):
-        p = s2 * np.conj(s1)                    # A(f) = sum_k s2[k] conj(s1[k]) exp(-j 2 pi f k / fs)
+        p = s2 * np.conj(s1)  # A(f) = sum_k s2[k] conj(s1[k]) exp(-j 2 pi f k / fs)
     with stages("fft"):
         spec = backend.fft(p, n=nfft)
     with stages("post"):

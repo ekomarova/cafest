@@ -1,10 +1,12 @@
-"""Time per call of the expensive refinement methods at the frozen orders (part-2 budget estimate). Run in a fresh process per thread setting."""
+"""Time per call of the expensive refinement methods at the frozen orders (to estimate the time budget of a full
+evaluation). Run in a fresh process per thread setting."""
+
+from __future__ import annotations
+
 import json
 import os
 import sys
 import time
-
-import numpy as np
 
 import cafest
 from cafest import GridSpec
@@ -19,7 +21,7 @@ rows = []
 for n in (1000, 2000, 5000, 10000):
     p = generate(SignalSpec(n=n, snr_db=10.0, shift=5004.37, delay=0.3), seed=3)
     for m in ("capon-burg", "capon-sample", "music", "hierarchical", "fft-unpadded", "fft-zeropad", "czt"):
-        cafest.estimate(m, p.ref, p.rx, g)                       # warm-up
+        cafest.estimate(m, p.ref, p.rx, g)  # warm-up
         ts = []
         for _ in range(3):
             t0 = time.perf_counter()
@@ -27,5 +29,9 @@ for n in (1000, 2000, 5000, 10000):
             ts.append(time.perf_counter() - t0)
         d = r.diagnostics
         rows.append({"N": n, "method": m, "order": d.get("order"), "n_fine": d.get("n_fine"), "seconds": min(ts)})
-        print(f"workers={workers} VECLIB={os.environ.get('VECLIB_MAXIMUM_THREADS')} N={n:6d} {m:10s} order={d.get('order')} n_fine={d.get('n_fine')} best-of-3 {min(ts)*1e3:9.1f} ms", flush=True)
+        print(
+            f"workers={workers} VECLIB={os.environ.get('VECLIB_MAXIMUM_THREADS')} N={n:6d} {m:10s} "
+            f"order={d.get('order')} n_fine={d.get('n_fine')} best-of-3 {min(ts) * 1e3:9.1f} ms",
+            flush=True,
+        )
 json.dump(rows, open(f"docs/logs/part2_time_estimate_w{workers}.json", "w"), indent=1)

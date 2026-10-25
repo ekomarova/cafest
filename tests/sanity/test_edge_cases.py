@@ -1,11 +1,14 @@
-"""Edge cases: band edges, negative shifts, lag-window edges, small and odd lengths, input handling, block-decim lengths."""
+"""Edge cases: band edges, negative shifts, lag-window edges, small and odd lengths, input handling, block-decim
+lengths."""
+
+from __future__ import annotations
 
 import numpy as np
 import pytest
+from sanity_common import ALL, FS, M, pair, run, seed, snr_for, tol_hz
 
 import cafest
 from cafest import GridSpec
-from sanity_common import ALL, FS, GRID, M, SPEC, pair, run, seed, snr_for, tol_hz
 
 N = 3000
 G = GridSpec(FS, -10e3, 10e3, 10.0)
@@ -24,7 +27,8 @@ def test_shift_at_zero_band_edge_and_negative(m, shift):
 def test_parabolic_interp_at_the_band_edge_stays_on_the_grid(base):
     s1, s2 = pair("msk", N, shift=10e3, sd=seed(7, 1))
     f = cafest.estimate("parabolic-interp", s1, s2, G, base=base).f_hat
-    # at the band edge the peak has only one neighbour on the grid: the parabola must fall back to offset 0, so the result is the node
+    # at the band edge the peak has only one neighbour on the grid: the parabola must fall back to offset 0, so the
+    # result is the node
     assert abs(f - 10e3) <= 1e-6
 
 
@@ -58,7 +62,8 @@ def test_small_and_odd_lengths(m, n):
     assert abs(f - shift) <= tol_hz(m, FS / n) or (m.family == "hier" and abs(f - shift) <= 0.006)
 
 
-# Input conversion and validation: non-contiguous and other numeric arrays are converted without changing the result; unsupported types, shapes,
+# Input conversion and validation: non-contiguous and other numeric arrays are converted without changing the result;
+# unsupported types, shapes,
 # lengths and method names raise errors.
 
 G_IN = GridSpec(FS, 0.0, 10e3, 100.0)
@@ -107,10 +112,12 @@ def test_shape_and_name_errors():
 
 # block-decim with a length that is not a multiple of d, shorter than d, or with d = 0.
 
+
 def test_block_decim_length_not_a_multiple_of_d():
     s1, s2 = pair("msk", 1001, shift=1800.0, sd=seed(7, 6))
     r = cafest.estimate("block-decim", s1, s2, GridSpec(FS, 0.0, 10e3, 100.0), d=8)
-    # N = 1001 is not a multiple of d = 8: the tail is dropped; 1800 Hz is a node of the 100 Hz grid, so at most half a step off
+    # N = 1001 is not a multiple of d = 8: the tail is dropped; 1800 Hz is a node of the 100 Hz grid, so at most half a
+    # step off
     assert abs(r.f_hat - 1800.0) <= 50.0
 
 

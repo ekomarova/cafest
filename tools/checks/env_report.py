@@ -25,8 +25,12 @@ def main() -> None:
     print("python", sys.version.replace("\n", " "))
     print("platform.machine()", platform.machine(), "|", platform.platform())
     print("chip", sh("sysctl", "-n", "machdep.cpu.brand_string"))
-    print("P-cores", sh("sysctl", "-n", "hw.perflevel0.physicalcpu"),
-          "E-cores", sh("sysctl", "-n", "hw.perflevel1.physicalcpu"))
+    print(
+        "P-cores",
+        sh("sysctl", "-n", "hw.perflevel0.physicalcpu"),
+        "E-cores",
+        sh("sysctl", "-n", "hw.perflevel1.physicalcpu"),
+    )
     print("memsize", sh("sysctl", "-n", "hw.memsize"))
     print("macOS", sh("sw_vers", "-productVersion"), sh("sw_vers", "-buildVersion"))
     print("clang", sh("clang++", "--version").splitlines()[0])
@@ -35,9 +39,18 @@ def main() -> None:
     print("numpy", np.__version__, "scipy", scipy.__version__)
     print("has czt", hasattr(scipy.signal, "czt"), "has oaconvolve", hasattr(scipy.signal, "oaconvolve"))
     print("VECLIB_MAXIMUM_THREADS", os.environ.get("VECLIB_MAXIMUM_THREADS"))
-    print("backend: workers", backend.config.workers, "svd driver", backend.SVD_DRIVER,
-          "solve assume_a", backend.SOLVE_ASSUME_A, "dtype", backend.DTYPE.__name__)
+    print(
+        "backend: workers",
+        backend.config.workers,
+        "svd driver",
+        backend.SVD_DRIVER,
+        "solve assume_a",
+        backend.SOLVE_ASSUME_A,
+        "dtype",
+        backend.DTYPE.__name__,
+    )
     from cafest import _probe
+
     print("native probe: __cplusplus", _probe.cplusplus(), "sizeof(complex<double>)", _probe.sizeof_complex())
     print("--- numpy.show_config ---")
     np.show_config()

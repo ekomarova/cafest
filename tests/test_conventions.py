@@ -1,5 +1,7 @@
 """FFT conventions: direct O(N^2) DFT, frequency sign, normalisation, frequency axes."""
 
+from __future__ import annotations
+
 import numpy as np
 import pytest
 
@@ -26,10 +28,10 @@ def test_fft_matches_direct_dft(n):
 def test_normalisation():
     n = 32
     x = _rand(n)
-    assert abs(backend.fft(np.ones(n))[0] - n) < 1e-12          # forward unnormalised
+    assert abs(backend.fft(np.ones(n))[0] - n) < 1e-12  # forward unnormalised
     np.testing.assert_allclose(backend.ifft(backend.fft(x)), x, atol=1e-13)  # ifft carries 1/N
-    X = backend.fft(x)
-    assert abs(np.sum(np.abs(x) ** 2) - np.sum(np.abs(X) ** 2) / n) < 1e-10  # Parseval
+    spec = backend.fft(x)
+    assert abs(np.sum(np.abs(x) ** 2) - np.sum(np.abs(spec) ** 2) / n) < 1e-10  # Parseval
 
 
 def test_zero_padding_is_trailing_zeros():
@@ -62,7 +64,7 @@ def test_grid():
     idx = g.bin_indices()
     assert idx[0] == 600_000 - 5000 and idx[5000] == 0 and idx[-1] == 5000  # negative frequencies wrap
     with pytest.raises(ValueError):
-        GridSpec(fs=600e3, f_min=0, f_max=10, df=7.0).nfft
+        _ = GridSpec(fs=600e3, f_min=0, f_max=10, df=7.0).nfft
     with pytest.raises(ValueError):
         GridSpec(fs=600e3, f_min=0.5, f_max=10, df=1.0).bin_indices()
 
@@ -74,7 +76,7 @@ def test_fft_zeropad_sign_of_shift(shift):
     rx = ref * np.exp(2j * np.pi * shift * n / 600e3)
     g = GridSpec(fs=600e3, f_min=-5000.0, f_max=5000.0, df=1.0)
     r = cafest.estimate("fft-zeropad", ref, rx, g, keep_caf=True)
-    assert r.f_hat == shift                      # positive shift -> positive frequency, negative -> negative
+    assert r.f_hat == shift  # positive shift -> positive frequency, negative -> negative
     assert abs(r.caf[int(shift) + 5000]) == pytest.approx(500, rel=1e-12)  # unit-modulus: |A| = N at the tone
 
 
@@ -86,7 +88,7 @@ def test_fft_zeropad_caf_matches_direct_sum_on_small_n():
 
 
 def test_fft_zeropad_rejects_signal_longer_than_fft():
-    g = GridSpec(fs=1000.0, f_min=0.0, f_max=10.0, df=10.0)   # nfft = 100
+    g = GridSpec(fs=1000.0, f_min=0.0, f_max=10.0, df=10.0)  # nfft = 100
     with pytest.raises(ValueError):
         cafest.estimate("fft-zeropad", np.ones(200, complex), np.ones(200, complex), g)
 

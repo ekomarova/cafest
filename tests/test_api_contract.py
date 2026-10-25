@@ -1,4 +1,7 @@
-"""The API contract is frozen. A change of any schema element below must bump CONTRACT_VERSION and tests/contract_v1.json."""
+"""The API contract is frozen. A change of any schema element below must bump CONTRACT_VERSION and
+tests/contract_v1.json."""
+
+from __future__ import annotations
 
 import json
 import platform
@@ -6,7 +9,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 import cafest
 from cafest import GridSpec
@@ -24,7 +26,20 @@ def test_contract_snapshot_is_unchanged():
 
 def test_registry_contents_and_implementation():
     m = cafest.list_methods()
-    assert sorted(m) == ["block-decim", "capon-burg", "capon-sample", "czt", "fft-unpadded", "fft-zeropad", "filterbank-overlap-save", "filterbank-scipy", "hierarchical", "music", "parabolic-interp", "three-bin-interp"]
+    assert sorted(m) == [
+        "block-decim",
+        "capon-burg",
+        "capon-sample",
+        "czt",
+        "fft-unpadded",
+        "fft-zeropad",
+        "filterbank-overlap-save",
+        "filterbank-scipy",
+        "hierarchical",
+        "music",
+        "parabolic-interp",
+        "three-bin-interp",
+    ]
     library = {"fft-unpadded", "fft-zeropad", "czt"}
     for name, info in m.items():
         assert info.implementation in ("library", "package"), name
@@ -70,9 +85,24 @@ def test_estimate_signature_is_frozen():
 
 def test_run_metadata_contains_what_part_2_must_record():
     md = cafest.run_metadata({"series": "x"})
-    for k in ("contract_version", "build", "python", "numpy", "scipy", "chip", "backend", "VECLIB_MAXIMUM_THREADS", "git_commit", "series"):
+    for k in (
+        "contract_version",
+        "build",
+        "python",
+        "numpy",
+        "scipy",
+        "chip",
+        "backend",
+        "VECLIB_MAXIMUM_THREADS",
+        "git_commit",
+        "series",
+    ):
         assert k in md
-    assert md["build"]["native_release"] is True and md["build"]["machine"] == platform.machine() and md["contract_version"] == "1.0"
+    assert (
+        md["build"]["native_release"] is True
+        and md["build"]["machine"] == platform.machine()
+        and md["contract_version"] == "1.0"
+    )
     assert md["backend"]["dtype"] == "complex128"
 
 

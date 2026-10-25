@@ -1,16 +1,29 @@
-"""filterbank-scipy: the same filter-bank algorithm with scipy.signal.oaconvolve (through the backend) as convolution."""
+"""filterbank-scipy: the same filter-bank algorithm with scipy.signal.oaconvolve (through the backend) as
+convolution."""
 
 from __future__ import annotations
+
+from typing import Any
 
 import numpy as np
 
 from ..core import backend
-from ..core.api import PACKAGE, Result, register
+from ..core.api import PACKAGE, Result, Stages, register
+from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
 from . import common
 
 
-def caf_filterbank_scipy(ref, rx, freqs, fs, lags=(0, 0), mem_budget_mb=256.0, stages=None):
+def caf_filterbank_scipy(
+    ref: np.ndarray,
+    rx: np.ndarray,
+    freqs: np.ndarray,
+    fs: float,
+    lags: tuple[int, int] = (0, 0),
+    mem_budget_mb: float = 256.0,
+    stages: Stages | None = None,
+) -> np.ndarray:
+    """A(lag, f) for lag in [lags[0], lags[1]] and every f in freqs: array (n_lags, F), via scipy oaconvolve."""
     m, nx = ref.shape[0], rx.shape[0]
     lo, hi = common.check_lags(lags, m, nx)
     o0, o1 = common.out_index(lo, m), common.out_index(hi, m)
@@ -29,8 +42,23 @@ def caf_filterbank_scipy(ref, rx, freqs, fs, lags=(0, 0), mem_budget_mb=256.0, s
     return out
 
 
-@register("filterbank-scipy", PACKAGE, "filter bank (own) + scipy.signal.oaconvolve; mode A = lag 0 (accuracy only)", modes=("A", "B"))
-def filterbank_scipy(s1, s2, grid, *, stages, mem_budget_mb=256.0, lags=None, **_):
+@register(
+    "filterbank-scipy",
+    PACKAGE,
+    "filter bank (own) + scipy.signal.oaconvolve; mode A = lag 0 (accuracy only)",
+    modes=("A", "B"),
+)
+def filterbank_scipy(
+    s1: np.ndarray,
+    s2: np.ndarray,
+    grid: GridSpec,
+    *,
+    stages: Stages,
+    mem_budget_mb: float = 256.0,
+    lags: tuple[int, int] | None = None,
+    **_: Any,
+) -> Result:
+    """Peak of the filter-bank CAF computed with scipy.signal.oaconvolve (mode A: lag 0 only)."""
     freqs = grid.freqs()
     if lags is not None:
         caf2d = caf_filterbank_scipy(s1, s2, freqs, grid.fs, lags, mem_budget_mb, stages)

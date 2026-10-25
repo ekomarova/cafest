@@ -6,9 +6,13 @@ patch them and the comparison tests must fail.
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
+from typing import Any
+
 import numpy as np
 
 from ..core import backend
+from ..core.api import Stages
 
 
 def conj_ref(ref: np.ndarray) -> np.ndarray:
@@ -39,7 +43,9 @@ def bank_numpy(ref: np.ndarray, freqs: np.ndarray, fs: float, nfft: int | None =
     return h
 
 
-def bank(ref: np.ndarray, freqs: np.ndarray, fs: float, nfft: int | None = None, out: np.ndarray | None = None) -> np.ndarray:
+def bank(
+    ref: np.ndarray, freqs: np.ndarray, fs: float, nfft: int | None = None, out: np.ndarray | None = None
+) -> np.ndarray:
     """Filter bank h_f[j] = conj(ref)[M-1-j] * exp(-2 pi j f (M-1-j) / fs), shape (F, nfft or M), zero padded.
 
     C++ kernel (stage pre: 1.44x faster than optimised NumPy). The phase is reduced modulo fs before sin/cos.
@@ -53,7 +59,9 @@ def bank(ref: np.ndarray, freqs: np.ndarray, fs: float, nfft: int | None = None,
     if out is None:
         out = np.empty((nf, width), dtype=backend.DTYPE)
     view = out[:nf]
-    _bank.bank_fill(np.ascontiguousarray(conj_ref(ref)), np.ascontiguousarray(freqs, dtype=np.float64), float(fs), width, view)
+    _bank.bank_fill(
+        np.ascontiguousarray(conj_ref(ref)), np.ascontiguousarray(freqs, dtype=np.float64), float(fs), width, view
+    )
     return view
 
 
@@ -63,6 +71,7 @@ def filters_per_chunk(nfft: int, budget_mb: float, copies: int = 3) -> int:
 
 
 def check_lags(lags: tuple[int, int], m: int, nx: int) -> tuple[int, int]:
+    """Lag window (lo, hi) as ints; raises ValueError when it leaves [-(m - 1), nx - 1]."""
     lo, hi = int(lags[0]), int(lags[1])
     if not (-(m - 1) <= lo <= hi <= nx - 1):
         raise ValueError(f"lags {lags} outside [{-(m - 1)}, {nx - 1}]")
@@ -70,24 +79,25 @@ def check_lags(lags: tuple[int, int], m: int, nx: int) -> tuple[int, int]:
 
 
 class _Null:
-    def __enter__(self):
+    def __enter__(self) -> _Null:
         return self
 
-    def __exit__(self, *a):
+    def __exit__(self, *a: object) -> bool:
         return False
 
 
-def stage(stages, name):
+def stage(stages: Stages | None, name: str) -> AbstractContextManager[Any]:
     """Stage timer context, or a no-op when no timer is given."""
     return stages(name) if stages is not None else _Null()
 
 
 def lag_products(ref: np.ndarray, rx: np.ndarray, lags: tuple[int, int]) -> np.ndarray:
-    """P[t, k] = rx[k + lag_t] * conj(ref[k]) for lag_t = lags[0] + t, rx zero-extended outside [0, Nx). Shape (n_lags, M)."""
+    """P[t, k] = rx[k + lag_t] * conj(ref[k]) for lag_t = lags[0] + t, rx zero-extended outside [0, Nx). Shape (n_lags,
+    M)."""
     m, nx = ref.shape[0], rx.shape[0]
     lo, hi = check_lags(lags, m, nx)
-    left = max(0, -lo)                                    # zeros needed before rx[0]
-    right = max(0, hi + m - nx)                           # zeros needed after rx[Nx-1]
+    left = max(0, -lo)  # zeros needed before rx[0]
+    right = max(0, hi + m - nx)  # zeros needed after rx[Nx-1]
     xp = np.concatenate([np.zeros(left, backend.DTYPE), rx, np.zeros(right, backend.DTYPE)])
     win = np.lib.stride_tricks.sliding_window_view(xp, m)  # win[j] = xp[j : j + m]
     return win[lo + left : hi + left + 1] * conj_ref(ref)[None, :]

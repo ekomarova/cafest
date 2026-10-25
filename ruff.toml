@@ -1,0 +1,35 @@
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = [
+    "E", "F", "W", "I", "UP", "B",
+    "N",                                    # naming: snake_case / PascalCase / UPPER_CASE
+    "D100", "D101", "D102", "D103", "D104",  # docstrings on public modules, classes, methods, functions
+    "ANN",                                  # type hints on all function signatures
+    "TID251",                               # banned imports (numerics only through core/backend.py)
+]
+ignore = [
+    "B905",   # zip() without strict= is used on purpose where lengths are equal by construction
+    "ANN401", # typing.Any is allowed
+]
+
+[lint.isort]
+known-first-party = ["cafest", "reference"]
+required-imports = ["from __future__ import annotations"]
+
+[lint.flake8-tidy-imports.banned-api]
+"scipy".msg = "use core/backend.py"
+"numpy.fft".msg = "use core/backend.py"
+"numpy.linalg".msg = "use core/backend.py"
+
+[lint.per-file-ignores]
+"src/cafest/core/backend.py" = ["TID251"]
+"tests/**" = ["D", "ANN", "TID251"]
+"tools/**" = ["D", "ANN", "TID251"]
+"reference/**" = ["TID251"]  # slow reference code is written straight from the definitions
+
+[format]
+quote-style = "double"
+# the aligned comments in the README / API examples are intentional
+exclude = ["*.md"]

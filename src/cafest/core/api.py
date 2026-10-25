@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Any
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 from . import backend
 from .grid import GridSpec
@@ -17,6 +19,8 @@ LIBRARY, PACKAGE = "library", "package"
 
 @dataclass
 class Result:
+    """Outcome of one estimate() call; diagnostics keys are listed in docs/API.md."""
+
     f_hat: float
     tau_hat: float | None
     diagnostics: dict = field(default_factory=dict)
@@ -25,38 +29,49 @@ class Result:
 
 @dataclass(frozen=True)
 class MethodInfo:
+    """One registry entry: the method function and how it is run (modes, two-stage refinement)."""
+
     name: str
     fn: Callable
-    implementation: str   # library | package
+    implementation: str  # library | package
     description: str
-    modes: tuple = ("A",)   # "B": fn accepts lags=(lo, hi) and works on a window of lags itself
-    refine: bool = False    # True: mode B = coarse fft-unpadded over all lags, then this method at the found lag (two-stage)
+    modes: tuple = ("A",)  # "B": fn accepts lags=(lo, hi) and works on a window of lags itself
+    # True: mode B = coarse fft-unpadded over all lags, then this method at the found lag (two-stage)
+    refine: bool = False
 
 
 _REGISTRY: dict[str, MethodInfo] = {}
 
 
-def register(name: str, implementation: str, description: str, modes: tuple = ("A",), refine: bool = False):
-    def deco(fn):
+def register(
+    name: str, implementation: str, description: str, modes: tuple = ("A",), refine: bool = False
+) -> Callable[[Callable], Callable]:
+    """Decorator that adds a method function to the registry under `name`; a repeated name raises ValueError."""
+
+    def deco(fn: Callable) -> Callable:
         if name in _REGISTRY:
             raise ValueError(f"method {name!r} registered twice")
         _REGISTRY[name] = MethodInfo(name, fn, implementation, description, tuple(modes), refine)
         return fn
+
     return deco
 
 
 def methods() -> dict[str, MethodInfo]:
+    """Copy of the registry: method name -> MethodInfo."""
     return dict(_REGISTRY)
 
 
 class Stages:
-    """Wall-clock time per stage: pre (before FFT), fft (backend FFTs), mid (spectrum products), post (peak / refinement)."""
+    """Wall-clock time per stage: pre (before FFT), fft (backend FFTs), mid (spectrum products), post (peak /
+    refinement)."""
 
     def __init__(self) -> None:
         self.t = {"pre": 0.0, "fft": 0.0, "mid": 0.0, "post": 0.0}
 
     @contextmanager
-    def __call__(self, name: str):
+    def __call__(self, name: str) -> Generator[None]:
+        """Context manager that adds the elapsed time of its body to stage `name`."""
         t0 = time.perf_counter()
         try:
             yield
@@ -73,8 +88,17 @@ def _segment(rx: np.ndarray, lag: int, m: int) -> np.ndarray:
     return seg
 
 
-def estimate(method: str, s1, s2, grid: GridSpec, *, mode: str = "A", lags: tuple | None = None, keep_caf: bool = False,
-             **params) -> Result:
+def estimate(
+    method: str,
+    s1: ArrayLike,
+    s2: ArrayLike,
+    grid: GridSpec,
+    *,
+    mode: str = "A",
+    lags: tuple | None = None,
+    keep_caf: bool = False,
+    **params: Any,
+) -> Result:
     """Estimate the frequency shift of s2 relative to s1.
 
     mode "A": delay known, s1 is the template aligned with s2 (equal lengths); 1-D CAF slice.
@@ -86,7 +110,9 @@ def estimate(method: str, s1, s2, grid: GridSpec, *, mode: str = "A", lags: tupl
     if mode not in ("A", "B"):
         raise ValueError("mode must be 'A' or 'B'")
     info = _REGISTRY[method]
-    copied = any(not (isinstance(x, np.ndarray) and x.dtype == backend.DTYPE and x.flags.c_contiguous) for x in (s1, s2))
+    copied = any(
+        not (isinstance(x, np.ndarray) and x.dtype == backend.DTYPE and x.flags.c_contiguous) for x in (s1, s2)
+    )
     s1 = backend.as_c128(s1)
     s2 = backend.as_c128(s2)
     if s1.ndim != 1 or s2.ndim != 1:
@@ -117,14 +143,15 @@ def estimate(method: str, s1, s2, grid: GridSpec, *, mode: str = "A", lags: tupl
         else:
             raise NotImplementedError(f"method {method!r} has no mode B")
         n_lags = hi - lo + 1
-        res.diagnostics.update(lags=(lo, hi), n_lags=n_lags,
-                               caf_bytes=int(res.caf.nbytes) if res.caf is not None else 0)
+        res.diagnostics.update(
+            lags=(lo, hi), n_lags=n_lags, caf_bytes=int(res.caf.nbytes) if res.caf is not None else 0
+        )
     res.diagnostics.update(
         implementation=info.implementation,
         stage_time=dict(stages.t),
         backend_counts=backend.counters.snapshot(),
         mode=mode,
-        input_copied=copied,   # True: input was converted/copied to complex128 C-contiguous
+        input_copied=copied,  # True: input was converted/copied to complex128 C-contiguous
     )
     if not keep_caf:
         res.caf = None

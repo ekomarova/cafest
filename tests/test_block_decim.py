@@ -1,4 +1,7 @@
-"""block-decim: block-decimated CAF: d = 1 is the exact CAF, d > 1 equals the definition of the decimated sum, all lags at once."""
+"""block-decim: block-decimated CAF: d = 1 is the exact CAF, d > 1 equals the definition of the decimated sum, all lags
+at once."""
+
+from __future__ import annotations
 
 import numpy as np
 import pytest
@@ -7,8 +10,8 @@ import cafest
 from cafest import GridSpec
 from cafest.core.signals import SignalSpec, generate
 from cafest.methods import block_decim
-from reference.direct import caf_direct
 from reference.block_decim_ref import caf_decimated_ref
+from reference.direct import caf_direct
 
 FS = 600e3
 RNG = np.random.default_rng(np.random.SeedSequence(88))
@@ -18,7 +21,7 @@ def cx(n):
     return RNG.standard_normal(n) + 1j * RNG.standard_normal(n)
 
 
-GRID = GridSpec(FS, -2000.0, 2000.0, 100.0)                  # fs/(d*df) = 6000/d integer for d in 1,2,3,4,5,6,8,10...
+GRID = GridSpec(FS, -2000.0, 2000.0, 100.0)  # fs/(d*df) = 6000/d integer for d in 1,2,3,4,5,6,8,10...
 
 
 def test_d1_equals_the_exact_caf_to_1e10_all_lags():
@@ -48,7 +51,9 @@ def test_partial_lag_windows_row_blocks_and_memory_budget_do_not_change_values()
     full = cafest.estimate("block-decim", ref, rx, GRID, mode="B", lags=(-(m - 1), nx - 1), d=4, keep_caf=True).caf
     part = cafest.estimate("block-decim", ref, rx, GRID, mode="B", lags=(10, 77), d=4, keep_caf=True).caf
     np.testing.assert_allclose(part, full[10 + m - 1 : 77 + m], rtol=1e-11, atol=1e-11 * np.abs(full).max())
-    tiny = cafest.estimate("block-decim", ref, rx, GRID, mode="B", lags=(10, 77), d=4, keep_caf=True, mem_budget_mb=0.001).caf
+    tiny = cafest.estimate(
+        "block-decim", ref, rx, GRID, mode="B", lags=(10, 77), d=4, keep_caf=True, mem_budget_mb=0.001
+    ).caf
     np.testing.assert_allclose(tiny, part, rtol=1e-11, atol=1e-11 * np.abs(full).max())
     rb = cafest.estimate("block-decim", ref, rx, GRID, mode="B", lags=(10, 77), d=4, keep_caf=True, row_block=3).caf
     np.testing.assert_allclose(rb, part, rtol=1e-11, atol=1e-11 * np.abs(full).max())
@@ -78,11 +83,15 @@ def test_finds_delay_and_shift_and_reports_memory():
 def test_argument_validation():
     ref, rx = cx(40), cx(80)
     with pytest.raises(ValueError):
-        cafest.estimate("block-decim", ref, rx, GridSpec(FS, 0.0, 100000.0, 100.0), mode="B", lags=(0, 10), d=8)   # band > fs/(2d)
+        cafest.estimate(
+            "block-decim", ref, rx, GridSpec(FS, 0.0, 100000.0, 100.0), mode="B", lags=(0, 10), d=8
+        )  # band > fs/(2d)
     with pytest.raises(ValueError):
-        cafest.estimate("block-decim", ref, rx, GRID, mode="B", lags=(0, 10), d=7)        # fs/(d*df) not an integer
+        cafest.estimate("block-decim", ref, rx, GRID, mode="B", lags=(0, 10), d=7)  # fs/(d*df) not an integer
     with pytest.raises(ValueError):
-        cafest.estimate("block-decim", ref, rx, GridSpec(FS, 0.0, 40000.0, 20000.0), mode="B", lags=(0, 10), d=1)  # Lp = 30 < L = 40
+        cafest.estimate(
+            "block-decim", ref, rx, GridSpec(FS, 0.0, 40000.0, 20000.0), mode="B", lags=(0, 10), d=1
+        )  # Lp = 30 < L = 40
     with pytest.raises(ValueError):
         cafest.estimate("block-decim", ref, rx, GRID, mode="B", lags=(0, 10), d=0)
 
@@ -99,29 +108,35 @@ def test_mutations_are_detected(monkeypatch):
     m, nx = 40, 100
     ref, rx = cx(m), cx(nx)
     exp = caf_decimated_ref(ref, rx, GRID.freqs(), FS, 4, (0, 30))
-    run = lambda: cafest.estimate("block-decim", ref, rx, GRID, mode="B", lags=(0, 30), d=4, keep_caf=True).caf
+
+    def run():
+        return cafest.estimate("block-decim", ref, rx, GRID, mode="B", lags=(0, 30), d=4, keep_caf=True).caf
+
     assert not _differs(run, exp)
-    monkeypatch.setattr(block_decim, "_diag_shift", lambda q: q + 1)                        # wrong diagonal
+    monkeypatch.setattr(block_decim, "_diag_shift", lambda q: q + 1)  # wrong diagonal
     assert _differs(run, exp)
     monkeypatch.undo()
     from cafest.methods import common
-    monkeypatch.setattr(common, "conj_ref", lambda r: r)                           # missing conj
+
+    monkeypatch.setattr(common, "conj_ref", lambda r: r)  # missing conj
     assert _differs(run, exp)
 
 
-def test_frequency_step_after_decimation_is_fs_over_N0_not_fs_over_L():
+def test_frequency_step_after_decimation_is_fs_over_n0_not_fs_over_l():
     """Bins of the FFT of the L block sums are fs/(d L) = fs/N0 apart (fs = original rate), not fs/L."""
     m, d = 10000, 8
-    n_blocks = m // d                                           # L = 1250
-    df = FS / (d * n_blocks)                                    # 60 Hz: the unpadded bin spacing
-    g = GridSpec(FS, 0.0, 166 * df, df)                          # Lp = L: no zero padding at all
-    shift = 83 * df                                             # 4980 Hz: exactly bin 83
+    n_blocks = m // d  # L = 1250
+    df = FS / (d * n_blocks)  # 60 Hz: the unpadded bin spacing
+    g = GridSpec(FS, 0.0, 166 * df, df)  # Lp = L: no zero padding at all
+    shift = 83 * df  # 4980 Hz: exactly bin 83
     p = generate(SignalSpec(n=m, shift=shift), seed=1)
     r = cafest.estimate("block-decim", p.ref, p.rx, g, d=d)
     assert r.diagnostics["Lp"] == n_blocks
-    assert r.f_hat == pytest.approx(shift)                      # fs/(d L) per bin recovers the true frequency
+    assert r.f_hat == pytest.approx(shift)  # fs/(d L) per bin recovers the true frequency
     peak_bin = int(round(r.f_hat / df))
-    assert peak_bin * FS / n_blocks != pytest.approx(shift)     # reading the same bin with a step fs/L would be off by the factor d
+    assert peak_bin * FS / n_blocks != pytest.approx(
+        shift
+    )  # reading the same bin with a step fs/L would be off by the factor d
     assert peak_bin * FS / n_blocks == pytest.approx(d * shift)
 
 

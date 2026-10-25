@@ -1,5 +1,7 @@
 """Cramer-Rao bounds: closed forms, numeric Fisher matrix, limits, and Monte-Carlo efficiency of the estimator."""
 
+from __future__ import annotations
+
 import numpy as np
 import pytest
 
@@ -16,17 +18,18 @@ def _msk(n=N, seed=1, **kw):
 
 def test_scaling_with_snr_and_n():
     s10, s30 = crlb.tone_std_hz(FS, 5000, 10.0), crlb.tone_std_hz(FS, 5000, 30.0)
-    assert s10 / s30 == pytest.approx(10.0, rel=1e-12)                    # sigma ~ SNR^(-1/2)
+    assert s10 / s30 == pytest.approx(10.0, rel=1e-12)  # sigma ~ SNR^(-1/2)
     a, b = crlb.tone_std_hz(FS, 1000, 10.0), crlb.tone_std_hz(FS, 10000, 10.0)
     slope = np.log(b / a) / np.log(10.0)
-    assert slope == pytest.approx(-1.5, abs=1e-5)                          # sigma ~ N^(-3/2) at large N
+    assert slope == pytest.approx(-1.5, abs=1e-5)  # sigma ~ N^(-3/2) at large N
 
 
 def test_control_value_for_the_default_scale():
-    # N = 10000, fs = 600 kHz, 10 dB: 0.0740 Hz with sigma^2 = E|w|^2 (the planning note said ~0.1 Hz: that is the factor-12 convention)
+    # N = 10000, fs = 600 kHz, 10 dB: 0.0740 Hz with sigma^2 = E|w|^2 (the planning note said ~0.1 Hz: that is the
+    # factor-12 convention)
     s = crlb.tone_std_hz(FS, 10000, 10.0)
     assert s == pytest.approx(0.07397, abs=1e-5)
-    assert np.sqrt(2.0) * s == pytest.approx(0.1046, abs=1e-4)             # the factor-12 value, for the record
+    assert np.sqrt(2.0) * s == pytest.approx(0.1046, abs=1e-4)  # the factor-12 value, for the record
 
 
 def test_numeric_fim_equals_tone_formula_for_constant_envelope():
@@ -53,11 +56,14 @@ def test_unknown_amplitude_and_phase_do_not_change_the_bound_but_delay_does():
     s = _msk(N)
     a_full = crlb.crlb_a_numeric(s, 0.1)
     a_phase_only = crlb.crlb_a_numeric(s, 0.1, with_amplitude=False)
-    assert a_full == pytest.approx(a_phase_only, rel=1e-12)                # amplitude decouples from omega
-    make = lambda d: generate(SignalSpec(n=N, delay=d), seed=1).ref_clean   # template at fractional delay
+    assert a_full == pytest.approx(a_phase_only, rel=1e-12)  # amplitude decouples from omega
+
+    def make(d):  # template at fractional delay
+        return generate(SignalSpec(n=N, delay=d), seed=1).ref_clean
+
     dtau = crlb.delay_derivative(make, 0.0)
     joint = crlb.crlb_a_numeric(s, 0.1, extra=[dtau])
-    assert joint >= a_full * (1 - 1e-12)                                    # extra nuisance parameter cannot lower the bound
+    assert joint >= a_full * (1 - 1e-12)  # extra nuisance parameter cannot lower the bound
     assert np.isfinite(joint)
 
 
@@ -77,11 +83,16 @@ def test_b_numeric_matches_deterministic_closed_form_and_limits():
 
 def test_cross_term_form_has_a_cross_term_and_is_looser_at_low_snr():
     r = 10 ** (-0.5)
-    assert crlb.cross_term_form_var_omega(100, r, r) / crlb.det_var_omega(100, r, r) == pytest.approx(1 + 1 / (2 * r), rel=1e-12)
-    assert crlb.cross_term_form_var_omega(100, 1000.0, 1000.0) / crlb.det_var_omega(100, 1000.0, 1000.0) == pytest.approx(1.0005, rel=1e-9)
+    assert crlb.cross_term_form_var_omega(100, r, r) / crlb.det_var_omega(100, r, r) == pytest.approx(
+        1 + 1 / (2 * r), rel=1e-12
+    )
+    assert crlb.cross_term_form_var_omega(100, 1000.0, 1000.0) / crlb.det_var_omega(
+        100, 1000.0, 1000.0
+    ) == pytest.approx(1.0005, rel=1e-9)
 
 
-# ------------------------------------------------------------- Monte-Carlo efficiency (tools/experiments/mc_crlb.py, R = 2000)
+# ------------------------------------------------------------- Monte-Carlo efficiency (tools/experiments/mc_crlb.py, R
+# = 2000)
 def _mc(n, snr_db, noisy, reps=2000):
     import sys
     from pathlib import Path
@@ -98,8 +109,8 @@ def _mc(n, snr_db, noisy, reps=2000):
 def test_ml_estimator_reaches_the_tone_bound_at_high_snr(snr_db):
     n, reps = 2000, 2000
     ratio = _mc(n, snr_db, "rx", reps) / crlb.tone_std_hz(FS, n, snr_db) ** 2
-    se = np.sqrt(2.0 / (reps - 1))                                          # sampling error of a variance estimate
-    assert abs(ratio - 1.0) < 3 * se + 0.01                                 # inside the confidence interval (fixed seeds)
+    se = np.sqrt(2.0 / (reps - 1))  # sampling error of a variance estimate
+    assert abs(ratio - 1.0) < 3 * se + 0.01  # inside the confidence interval (fixed seeds)
 
 
 @pytest.mark.slow
@@ -118,6 +129,6 @@ def test_both_noisy_cross_correlation_follows_the_cross_term_form_not_the_determ
     ratio_cross_term = v / crlb.cross_term_form_std_hz(FS, n, snr_db, snr_db) ** 2
     ratio_det = v / crlb.det_std_hz(FS, n, snr_db, snr_db) ** 2
     assert abs(ratio_cross_term - 1.0) < 3 * se + 0.01
-    assert ratio_det > 1 - 3 * se                                           # the true CRB is never beaten
+    assert ratio_det > 1 - 3 * se  # the true CRB is never beaten
     if snr_db == 0.0:
-        assert ratio_det > 1.3                                              # clear gap to the deterministic bound at 0 dB
+        assert ratio_det > 1.3  # clear gap to the deterministic bound at 0 dB

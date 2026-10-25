@@ -2,41 +2,58 @@
 
 References (numbered as in docs/OVERVIEW.md): Capon 1969 [2], Schmidt 1986 [3], Burg 1967 [8], Musicus 1985 [9].
 
-Stage 1: coarse estimate f_c = peak of fft-unpadded (parameter k = block-sum window). Stage 2: pseudo-spectrum of the product
-x = rx conj(ref) on f_c +- w with step `step_hz` (config: refine), w = max(halfwidth_hz, halfwidth_min_bins * coarse bin).
-Matrix order p: `order`, or round(order_frac * N); with neither, the fraction FROZEN_ORDER_FRAC (chosen by a scan on a development data set and fixed before the evaluation runs);
-`code_variant=True` selects the matrix orders N/90 (Capon) and N/110 (MUSIC) used by an earlier implementation, for comparison.
+Stage 1: coarse estimate f_c = peak of fft-unpadded (parameter k = block-sum window). Stage 2: pseudo-spectrum of the
+product x = rx conj(ref) on f_c +- w with step `step_hz` (config: refine), w = max(halfwidth_hz, halfwidth_min_bins *
+coarse bin).
+Matrix order p: `order`, or round(order_frac * N); with neither, the fraction FROZEN_ORDER_FRAC (chosen by a scan on a
+development data set and fixed before the evaluation runs); `code_variant=True` selects the matrix orders N/90 (Capon)
+and N/110 (MUSIC) used by an earlier implementation, for comparison.
 No diagonal loading (a pure noise-free tone makes R singular and the solve raises; use finite SNR).
 """
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
 from ..core import backend
-from ..core.api import PACKAGE, Result, methods, register
+from ..core.api import PACKAGE, Result, Stages, methods, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs
 from . import spectral
 
 
-def fine_grid(grid: GridSpec, f_c: float, bin_hz: float, halfwidth_hz: float, halfwidth_min_bins: float, step_hz: float) -> np.ndarray:
+def fine_grid(
+    grid: GridSpec, f_c: float, bin_hz: float, halfwidth_hz: float, halfwidth_min_bins: float, step_hz: float
+) -> np.ndarray:
+    """Fine frequency grid f_c +- w with step step_hz (w = max(halfwidth_hz, halfwidth_min_bins * bin_hz))."""
     hw = max(halfwidth_hz, halfwidth_min_bins * bin_hz)
     n = int(np.ceil(hw / step_hz))
     return f_c + step_hz * np.arange(-n, n + 1)
 
 
-def _coarse(s1, s2, grid, stages, k):
+def _coarse(s1: np.ndarray, s2: np.ndarray, grid: GridSpec, stages: Stages, k: int) -> tuple[float, float]:
+    """Coarse fft-unpadded estimate (Hz) and its bin width (Hz)."""
     res = methods()["fft-unpadded"].fn(s1, s2, grid, stages=stages, k=k)
     return res.f_hat, res.diagnostics["bin_hz"]
 
 
-FROZEN_ORDER_FRAC = {"capon-burg": 0.005, "capon-sample": 0.05, "music": 0.05}     # chosen by a scan on a development data set (rule fixed before the scan)
-CODE_VARIANT_ORDER_DIVISOR = {"capon-burg": 90, "capon-sample": 90, "music": 110}            # orders N/90, N/110 of an earlier implementation (code variant)
+FROZEN_ORDER_FRAC = {
+    "capon-burg": 0.005,
+    "capon-sample": 0.05,
+    "music": 0.05,
+}  # chosen by a scan on a development data set (rule fixed before the scan)
+CODE_VARIANT_ORDER_DIVISOR = {
+    "capon-burg": 90,
+    "capon-sample": 90,
+    "music": 110,
+}  # orders N/90, N/110 of an earlier implementation (code variant)
 
 
-def _order(method: str, n: int, order, order_frac, code_variant: bool) -> int:
-    """Matrix order: explicit `order`; else round(order_frac * N); else the earlier implementation's constant if code_variant; else the frozen fraction."""
+def _order(method: str, n: int, order: int | None, order_frac: float | None, code_variant: bool) -> int:
+    """Matrix order: explicit `order`; else round(order_frac * N); else the earlier implementation's constant if
+    code_variant; else the frozen fraction."""
     if order is not None:
         return int(order)
     if order_frac is not None:
@@ -46,7 +63,22 @@ def _order(method: str, n: int, order, order_frac, code_variant: bool) -> int:
     return max(2, int(round(FROZEN_ORDER_FRAC[method] * n)))
 
 
-def _capon_burg(method, s1, s2, grid, stages, k, order, order_frac, code_variant, acm, halfwidth_hz, halfwidth_min_bins, step_hz):
+def _capon_burg(
+    method: str,
+    s1: np.ndarray,
+    s2: np.ndarray,
+    grid: GridSpec,
+    stages: Stages,
+    k: int,
+    order: int | None,
+    order_frac: float | None,
+    code_variant: bool,
+    acm: str,
+    halfwidth_hz: float,
+    halfwidth_min_bins: float,
+    step_hz: float,
+) -> Result:
+    """Capon refinement shared by capon-burg (acm='burg') and capon-sample (acm='sample')."""
     n = s1.shape[0]
     f_c, bin_hz = _coarse(s1, s2, grid, stages, k)
     p = _order(method, n, order, order_frac, code_variant)
@@ -68,28 +100,118 @@ def _capon_burg(method, s1, s2, grid, stages, k, order, order_frac, code_variant
         raise ValueError("acm must be 'sample' or 'burg'")
     with stages("post"):
         j = argmax_abs(pk)
-    return Result(float(freqs[j]), None, {"coarse_hz": f_c, "bin_hz": bin_hz, "order": p, "acm": acm, "n_fine": int(freqs.shape[0])},
-                  pk.astype(backend.DTYPE))
+    return Result(
+        float(freqs[j]),
+        None,
+        {"coarse_hz": f_c, "bin_hz": bin_hz, "order": p, "acm": acm, "n_fine": int(freqs.shape[0])},
+        pk.astype(backend.DTYPE),
+    )
 
 
-@register("capon-burg", PACKAGE, "Capon (Burg AR + Musicus formula) around the coarse fft-unpadded peak (mode B: coarse fft-unpadded over lags)",
-          refine=True)
-def capon_burg(s1, s2, grid, *, stages, k=1, order=None, order_frac=None, code_variant=False, acm="burg", halfwidth_hz=50.0,
-       halfwidth_min_bins=1.0, step_hz=0.01, **_):
-    return _capon_burg("capon-burg", s1, s2, grid, stages, k, order, order_frac, code_variant, acm, halfwidth_hz, halfwidth_min_bins, step_hz)
+@register(
+    "capon-burg",
+    PACKAGE,
+    "Capon (Burg AR + Musicus formula) around the coarse fft-unpadded peak (mode B: coarse fft-unpadded over lags)",
+    refine=True,
+)
+def capon_burg(
+    s1: np.ndarray,
+    s2: np.ndarray,
+    grid: GridSpec,
+    *,
+    stages: Stages,
+    k: int = 1,
+    order: int | None = None,
+    order_frac: float | None = None,
+    code_variant: bool = False,
+    acm: str = "burg",
+    halfwidth_hz: float = 50.0,
+    halfwidth_min_bins: float = 1.0,
+    step_hz: float = 0.01,
+    **_: Any,
+) -> Result:
+    """Capon pseudo-spectrum from a Burg AR fit on a fine grid around the coarse peak."""
+    return _capon_burg(
+        "capon-burg",
+        s1,
+        s2,
+        grid,
+        stages,
+        k,
+        order,
+        order_frac,
+        code_variant,
+        acm,
+        halfwidth_hz,
+        halfwidth_min_bins,
+        step_hz,
+    )
 
 
-@register("capon-sample", PACKAGE, "Capon from the biased sample autocorrelation matrix (as in an earlier implementation), reported separately",
-          refine=True)
-def capon_sample(s1, s2, grid, *, stages, k=1, order=None, order_frac=None, code_variant=False, halfwidth_hz=50.0,
-              halfwidth_min_bins=1.0, step_hz=0.01, **_):
-    return _capon_burg("capon-sample", s1, s2, grid, stages, k, order, order_frac, code_variant, "sample", halfwidth_hz, halfwidth_min_bins,
-               step_hz)
+@register(
+    "capon-sample",
+    PACKAGE,
+    "Capon from the biased sample autocorrelation matrix (as in an earlier implementation), reported separately",
+    refine=True,
+)
+def capon_sample(
+    s1: np.ndarray,
+    s2: np.ndarray,
+    grid: GridSpec,
+    *,
+    stages: Stages,
+    k: int = 1,
+    order: int | None = None,
+    order_frac: float | None = None,
+    code_variant: bool = False,
+    halfwidth_hz: float = 50.0,
+    halfwidth_min_bins: float = 1.0,
+    step_hz: float = 0.01,
+    **_: Any,
+) -> Result:
+    """Capon pseudo-spectrum from the biased sample autocorrelation matrix on a fine grid around the coarse peak."""
+    return _capon_burg(
+        "capon-sample",
+        s1,
+        s2,
+        grid,
+        stages,
+        k,
+        order,
+        order_frac,
+        code_variant,
+        "sample",
+        halfwidth_hz,
+        halfwidth_min_bins,
+        step_hz,
+    )
 
 
-@register("music", PACKAGE, "MUSIC refinement around the coarse fft-unpadded peak (mode B: coarse fft-unpadded over lags, then this)", refine=True)
-def music(s1, s2, grid, *, stages, k=1, order=None, order_frac=None, code_variant=False, q=0.3, nsig=None, driver="svd",
-       halfwidth_hz=50.0, halfwidth_min_bins=1.0, step_hz=0.01, **_):
+@register(
+    "music",
+    PACKAGE,
+    "MUSIC refinement around the coarse fft-unpadded peak (mode B: coarse fft-unpadded over lags, then this)",
+    refine=True,
+)
+def music(
+    s1: np.ndarray,
+    s2: np.ndarray,
+    grid: GridSpec,
+    *,
+    stages: Stages,
+    k: int = 1,
+    order: int | None = None,
+    order_frac: float | None = None,
+    code_variant: bool = False,
+    q: float = 0.3,
+    nsig: int | None = None,
+    driver: str = "svd",
+    halfwidth_hz: float = 50.0,
+    halfwidth_min_bins: float = 1.0,
+    step_hz: float = 0.01,
+    **_: Any,
+) -> Result:
+    """MUSIC pseudo-spectrum on a fine grid around the coarse peak; nsig fixes the signal dimension, else q decides."""
     n = s1.shape[0]
     f_c, bin_hz = _coarse(s1, s2, grid, stages, k)
     p = _order("music", n, order, order_frac, code_variant)
@@ -105,5 +227,17 @@ def music(s1, s2, grid, *, stages, k=1, order=None, order_frac=None, code_varian
         ps = spectral.music_pseudospectrum(noise, freqs, grid.fs)
     with stages("post"):
         j = argmax_abs(ps)
-    return Result(float(freqs[j]), None, {"coarse_hz": f_c, "bin_hz": bin_hz, "order": p, "signal_dim": m, "q": q, "driver": driver,
-                                          "n_fine": int(freqs.shape[0])}, ps.astype(backend.DTYPE))
+    return Result(
+        float(freqs[j]),
+        None,
+        {
+            "coarse_hz": f_c,
+            "bin_hz": bin_hz,
+            "order": p,
+            "signal_dim": m,
+            "q": q,
+            "driver": driver,
+            "n_fine": int(freqs.shape[0]),
+        },
+        ps.astype(backend.DTYPE),
+    )

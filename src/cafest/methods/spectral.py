@@ -19,7 +19,7 @@ def acm_sample(x: np.ndarray, p: int) -> np.ndarray:
         raise ValueError("order must satisfy 1 <= p <= len(x)")
     nfft = backend.fast_len(n + p)
     xf = backend.fft(x, n=nfft)
-    c = backend.ifft(xf * np.conj(xf))                     # c[l] = sum_n x[n+l] conj(x[n]) (circular, padded: no wrap for l < p)
+    c = backend.ifft(xf * np.conj(xf))  # c[l] = sum_n x[n+l] conj(x[n]) (circular, padded: no wrap for l < p)
     return c[:p] / n
 
 
@@ -37,10 +37,11 @@ def steering(freqs: np.ndarray, p: int, fs: float) -> np.ndarray:
 
 
 # ------------------------------------------------------------------ Capon (minimum variance)
-def capon_pseudospectrum(R: np.ndarray, freqs: np.ndarray, fs: float) -> np.ndarray:
-    """P(f) = 1 / (e^H(f) R^{-1} e(f)) via one linear solve for all frequencies (no explicit inverse)."""
-    e = steering(freqs, R.shape[0], fs)
-    y = backend.solve(R, e)                                # R^{-1} e(f) for every f
+def capon_pseudospectrum(cov: np.ndarray, freqs: np.ndarray, fs: float) -> np.ndarray:
+    """P(f) = 1 / (e^H(f) R^{-1} e(f)) for the covariance matrix `cov` = R, via one linear solve for all
+    frequencies (no explicit inverse)."""
+    e = steering(freqs, cov.shape[0], fs)
+    y = backend.solve(cov, e)  # R^{-1} e(f) for every f
     den = np.sum(np.conj(e) * y, axis=0).real
     return 1.0 / den
 
@@ -63,14 +64,15 @@ def burg(x: np.ndarray, order: int) -> tuple[np.ndarray, float]:
 
 
 def capon_from_burg(a: np.ndarray, p_err: float, freqs: np.ndarray, fs: float) -> np.ndarray:
-    """Minimum-variance spectrum from AR parameters (Musicus 1985 [9]): 1 / (psi0 + 2 Re sum_k psi_k e^{-j 2 pi f k / fs})."""
+    """Minimum-variance spectrum from AR parameters (Musicus 1985 [9]): 1 / (psi0 + 2 Re sum_k psi_k e^{-j 2 pi f k /
+    fs})."""
     m = a.shape[0]
     psi = np.empty(m, dtype=backend.DTYPE)
     for k in range(m):
         i = np.arange(m - k)
         psi[k] = np.sum((m - k - 2 * i) * np.conj(a[i]) * a[i + k]) / p_err
     k = np.arange(1, m, dtype=np.float64)
-    e = np.exp(-2j * np.pi * (freqs[:, None] * k[None, :]) / fs)       # (F, m-1)
+    e = np.exp(-2j * np.pi * (freqs[:, None] * k[None, :]) / fs)  # (F, m-1)
     s = psi[0].real + 2.0 * backend.matmul(e, psi[1:, None])[:, 0].real
     return 1.0 / s
 
@@ -82,18 +84,21 @@ def signal_dimension(sigma: np.ndarray, q: float) -> int:
     return max(1, int(np.sum(sigma >= c)))
 
 
-def noise_subspace(R: np.ndarray, q: float = 0.3, nsig: int | None = None, driver: str = "svd") -> tuple[np.ndarray, np.ndarray, int]:
-    """Noise eigenvectors (columns) of the Hermitian PSD matrix R, singular/eigen values (descending), signal dimension."""
+def noise_subspace(
+    cov: np.ndarray, q: float = 0.3, nsig: int | None = None, driver: str = "svd"
+) -> tuple[np.ndarray, np.ndarray, int]:
+    """Noise eigenvectors (columns) of the Hermitian PSD matrix `cov`, singular/eigen values (descending), signal
+    dimension."""
     if driver == "svd":
-        u, s, _ = backend.svd(R)                          # R = U S V^H, U = V for Hermitian PSD
+        u, s, _ = backend.svd(cov)  # cov = U S V^H, U = V for Hermitian PSD
         vecs = u
     elif driver == "eigh":
-        w, v = backend.eigh(R)
+        w, v = backend.eigh(cov)
         s, vecs = w[::-1], v[:, ::-1]
     else:
         raise ValueError("driver must be 'svd' or 'eigh'")
     m = nsig if nsig is not None else signal_dimension(s, q)
-    if not 1 <= m < R.shape[0]:
+    if not 1 <= m < cov.shape[0]:
         raise ValueError("signal dimension must satisfy 1 <= nsig < order")
     return vecs[:, m:], s, m
 
@@ -101,5 +106,5 @@ def noise_subspace(R: np.ndarray, q: float = 0.3, nsig: int | None = None, drive
 def music_pseudospectrum(noise: np.ndarray, freqs: np.ndarray, fs: float) -> np.ndarray:
     """S(f) = 1 / sum_m |e^H(f) v_m|^2 over the noise eigenvectors."""
     e = steering(freqs, noise.shape[0], fs)
-    proj = backend.matmul(np.conj(noise.T), e)             # (p - M, F)
+    proj = backend.matmul(np.conj(noise.T), e)  # (p - M, F)
     return 1.0 / np.sum(np.abs(proj) ** 2, axis=0)

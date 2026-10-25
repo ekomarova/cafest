@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field, fields
+from os import PathLike
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -11,7 +13,7 @@ from .grid import GridSpec
 from .signals import BITS_PER_SYMBOL, SignalSpec
 
 
-def _build(cls, data: dict, where: str):
+def _build(cls: type, data: dict | None, where: str) -> Any:
     data = dict(data or {})
     known = {f.name for f in fields(cls)}
     extra = set(data) - known
@@ -22,17 +24,21 @@ def _build(cls, data: dict, where: str):
 
 @dataclass
 class SignalCfg:
+    """Test-signal parameters (see SignalSpec); `noisy` selects which of the two signals gets noise."""
+
     modulation: str = "msk"
     fs: float = 600e3
     bitrate: float = 9600.0
     n: int = 10000
     f0: float = 30e3
     snr_db: float | None = 10.0
-    noisy: str = "rx"                  # "rx": clean reference (main series), "both": realistic series
+    noisy: str = "rx"  # "rx": clean reference (main series), "both": realistic series
 
 
 @dataclass
 class GridCfg:
+    """Frequency grid in Hz: f_min and f_max included, step df."""
+
     f_min: float = 0.0
     f_max: float = 10000.0
     df: float = 1.0
@@ -41,31 +47,41 @@ class GridCfg:
 @dataclass
 class RefineCfg:
     """Refinement grid of capon-burg/music (and fine-search stages): step and half-window around the coarse estimate."""
+
     step_hz: float = 0.01
     halfwidth_hz: float = 50.0
-    halfwidth_min_bins: float = 1.0    # half-window = max(halfwidth_hz, halfwidth_min_bins * coarse bin), coarse bin = fs/N_coarse
-    code_variant_points: int = 100     # control series "code variant": 100 points over +-halfwidth_hz (step ~1.01 Hz)
+    # half-window = max(halfwidth_hz, halfwidth_min_bins * coarse bin), coarse bin = fs/N_coarse
+    halfwidth_min_bins: float = 1.0
+    code_variant_points: int = 100  # control series "code variant": 100 points over +-halfwidth_hz (step ~1.01 Hz)
 
 
 @dataclass
 class ModeBCfg:
-    lag_window: tuple = (-100, 100)    # integer lags [lo, hi] searched in mode B
+    """Settings of mode B (unknown delay): the lag window and the memory budget of the CAF."""
+
+    lag_window: tuple = (-100, 100)  # integer lags [lo, hi] searched in mode B
     mem_budget_mb: float = 256.0
 
 
 @dataclass
 class BackendCfg:
+    """Backend settings: FFT worker count."""
+
     workers: int = 1
 
 
 @dataclass
 class MethodCfg:
+    """One method of an experiment: registry name and its keyword parameters."""
+
     name: str = "fft-zeropad"
     params: dict = field(default_factory=dict)
 
 
 @dataclass
 class ExperimentConfig:
+    """Complete experiment configuration; load_config() reads it from YAML and validates it."""
+
     reps: int = 100
     shift_range_hz: tuple = (0.0, 10000.0)
     signal: SignalCfg = field(default_factory=SignalCfg)
@@ -77,20 +93,34 @@ class ExperimentConfig:
 
     # ------------------------------------------------------------ derived objects
     def grid_spec(self) -> GridSpec:
+        """Frequency grid of the experiment as a GridSpec (fs taken from the signal settings)."""
         return GridSpec(self.signal.fs, self.grid.f_min, self.grid.f_max, self.grid.df)
 
     def signal_spec(self, shift: float, delay: float = 0.0, phi: float = 0.0) -> SignalSpec:
+        """SignalSpec for one realisation: the configured signal with the given shift (Hz), delay and phase."""
         s = self.signal
-        return SignalSpec(modulation=s.modulation, fs=s.fs, bitrate=s.bitrate, n=s.n, f0=s.f0, delay=delay, shift=shift,
-                          phi=phi, snr_db=s.snr_db, noisy=s.noisy)
+        return SignalSpec(
+            modulation=s.modulation,
+            fs=s.fs,
+            bitrate=s.bitrate,
+            n=s.n,
+            f0=s.f0,
+            delay=delay,
+            shift=shift,
+            phi=phi,
+            snr_db=s.snr_db,
+            noisy=s.noisy,
+        )
 
     def refine_halfwidth_hz(self, coarse_bin_hz: float) -> float:
-        """max(halfwidth_hz, halfwidth_min_bins * coarse bin): the window must cover the uncertainty of the coarse estimate."""
+        """max(halfwidth_hz, halfwidth_min_bins * coarse bin): the window must cover the uncertainty of the coarse
+        estimate."""
         return max(self.refine.halfwidth_hz, self.refine.halfwidth_min_bins * coarse_bin_hz)
 
     # ------------------------------------------------------------ (de)serialisation
     @classmethod
-    def from_dict(cls, d: dict) -> "ExperimentConfig":
+    def from_dict(cls, d: dict) -> ExperimentConfig:
+        """Build and validate a config from a plain dict; unknown keys raise ValueError."""
         d = dict(d or {})
         known = {f.name for f in fields(cls)}
         extra = set(d) - known
@@ -111,6 +141,7 @@ class ExperimentConfig:
         return cfg
 
     def validate(self) -> None:
+        """Raise ValueError when the settings are inconsistent."""
         if self.signal.modulation not in BITS_PER_SYMBOL:
             raise ValueError(f"unknown modulation {self.signal.modulation!r}")
         if self.signal.noisy not in ("rx", "both"):
@@ -122,18 +153,21 @@ class ExperimentConfig:
             raise ValueError("mode_b.lag_window must be [lo, hi] with lo <= hi")
         if self.reps < 1 or self.backend.workers < 1:
             raise ValueError("reps and backend.workers must be >= 1")
-        self.grid_spec().n_points  # raises if (f_max - f_min)/df is not an integer
+        _ = self.grid_spec().n_points  # raises if (f_max - f_min)/df is not an integer
 
     def to_dict(self) -> dict:
+        """Plain dict (tuples as lists) that from_dict() reads back."""
         d = asdict(self)
         d["shift_range_hz"] = list(self.shift_range_hz)
         d["mode_b"]["lag_window"] = list(self.mode_b.lag_window)
         return d
 
 
-def load_config(path) -> ExperimentConfig:
+def load_config(path: str | PathLike[str]) -> ExperimentConfig:
+    """Read and validate a YAML experiment config."""
     return ExperimentConfig.from_dict(yaml.safe_load(Path(path).read_text()))
 
 
-def dump_config(cfg: ExperimentConfig, path) -> None:
+def dump_config(cfg: ExperimentConfig, path: str | PathLike[str]) -> None:
+    """Write the config as YAML (key order kept)."""
     Path(path).write_text(yaml.safe_dump(cfg.to_dict(), sort_keys=False))

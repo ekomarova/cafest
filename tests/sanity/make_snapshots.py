@@ -3,6 +3,8 @@
 Run only after the sanity results have been checked:  uv run python tests/sanity/make_snapshots.py
 """
 
+from __future__ import annotations
+
 import json
 from pathlib import Path
 
@@ -16,8 +18,12 @@ def scenarios():
     g_b = GridSpec(FS, 0.0, 10e3, 100.0)
     yield "mode-A-noisy-10dB", g_a, {}, lambda m: pair("msk", 3000, shift=2345.6, snr_db=10.0, sd=seed(16, 1))
     yield "mode-A-noiseless", g_a, {}, lambda m: pair("msk", 3000, shift=2345.6, snr_db=snr_for(m), sd=seed(16, 2))
-    yield "mode-B-psk2-delay-37-20dB", g_b, {"mode": "B", "lags": (0, 200)}, \
-        lambda m: pair("psk2", 2000, delay=37, shift=1234.5, snr_db=20.0, sd=seed(16, 3), ext=100)
+    yield (
+        "mode-B-psk2-delay-37-20dB",
+        g_b,
+        {"mode": "B", "lags": (0, 200)},
+        lambda m: pair("psk2", 2000, delay=37, shift=1234.5, snr_db=20.0, sd=seed(16, 3), ext=100),
+    )
 
 
 def compute():

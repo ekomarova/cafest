@@ -45,12 +45,12 @@ def overlap_save_ref(x: np.ndarray, h: np.ndarray, nfft: int) -> np.ndarray:
     return out[:n_out]
 
 
-def caf_bank_ref(ref, rx, freqs, fs, lags) -> np.ndarray:
+def caf_bank_ref(ref: np.ndarray, rx: np.ndarray, freqs: np.ndarray, fs: float, lags: tuple[int, int]) -> np.ndarray:
     """(len(lags), F) CAF via the filter bank and np.convolve."""
     h = bank_ref(ref, freqs, fs)
     m = len(ref)
     out = np.empty((len(lags), len(freqs)), dtype=complex)
-    for i, f in enumerate(range(len(freqs))):
+    for i in range(len(freqs)):
         y = linear_conv_direct(rx, h[i])
         out[:, i] = y[np.asarray(lags) + m - 1]
     return out

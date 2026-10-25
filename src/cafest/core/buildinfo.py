@@ -1,4 +1,4 @@
-"""Build / install metadata recorded with every benchmark run (part 2 requires Release + regular pip install)."""
+"""Build / install metadata recorded with every benchmark run (timing runs require a Release, non-editable install)."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ CONTRACT_VERSION = "1.0"
 
 
 def build_info() -> dict:
+    """How the package was built and installed (editable or not, Release or not, C++ standard)."""
     import cafest
     from cafest import _bank, _probe
 
@@ -36,7 +37,7 @@ def build_info() -> dict:
 
 
 def run_metadata(extra: dict | None = None) -> dict:
-    """Everything a benchmark run must record about the environment (part 2 stores this dict with its results)."""
+    """Everything a benchmark run must record about the environment (store this dict with the results)."""
     import os
     import subprocess
     import sys
@@ -45,7 +46,7 @@ def run_metadata(extra: dict | None = None) -> dict:
 
     from . import backend
 
-    def sh(*cmd):
+    def sh(*cmd: str) -> str:
         try:
             return subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=10).stdout.strip()
         except (OSError, subprocess.SubprocessError):
@@ -61,8 +62,12 @@ def run_metadata(extra: dict | None = None) -> dict:
         "p_cores": sh("sysctl", "-n", "hw.perflevel0.physicalcpu"),
         "e_cores": sh("sysctl", "-n", "hw.perflevel1.physicalcpu"),
         "macos": sh("sw_vers", "-productVersion"),
-        "backend": {"workers": backend.config.workers, "svd_driver": backend.SVD_DRIVER, "solve_assume_a": backend.SOLVE_ASSUME_A,
-                    "dtype": backend.DTYPE.__name__},
+        "backend": {
+            "workers": backend.config.workers,
+            "svd_driver": backend.SVD_DRIVER,
+            "solve_assume_a": backend.SOLVE_ASSUME_A,
+            "dtype": backend.DTYPE.__name__,
+        },
         "VECLIB_MAXIMUM_THREADS": os.environ.get("VECLIB_MAXIMUM_THREADS"),
         "git_commit": sh("git", "rev-parse", "HEAD"),
     }

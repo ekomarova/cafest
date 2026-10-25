@@ -2,7 +2,8 @@
 
 Rules (run: python tools/checks/audit_backend.py; also run by tests/test_backend_audit.py):
   Python (src/cafest except core/backend.py, and bench/ if present):
-    * no import of scipy at all, of numpy.linalg or numpy.fft (also via `from numpy import linalg/fft`, `np.linalg.x`, `np.fft.x`);
+    * no import of scipy at all, of numpy.linalg or numpy.fft (also via `from numpy import linalg/fft`, `np.linalg.x`,
+    `np.fft.x`);
     * no `@` / `@=` operator and no numpy matmul/dot/vdot/inner/tensordot/einsum/convolve/correlate;
     * no import of `legacy` (local-only reference code) or `reference` (test-only).
   C++ (src/cpp, comments stripped):
@@ -21,9 +22,11 @@ from pathlib import Path
 
 FORBIDDEN_NUMPY_FUNCS = {"matmul", "dot", "vdot", "inner", "tensordot", "einsum", "convolve", "correlate"}
 FORBIDDEN_NUMPY_PREFIXES = ("numpy.linalg", "numpy.fft")
-STD_HEADER = re.compile(r"^(c?[a-z_0-9]+)$")          # <vector>, <cmath>, <complex>: no dot, no slash
+STD_HEADER = re.compile(r"^(c?[a-z_0-9]+)$")  # <vector>, <cmath>, <complex>: no dot, no slash
 CPP_BAD_IDENT = re.compile(r"\b\w*(fft|dft|svd|lapack|blas|gemm)\w*\b", re.IGNORECASE)
-CPP_PLATFORM = re.compile(r"(__APPLE__|__linux__|_WIN32|__WIN32|TARGET_OS_|__arm64__|__aarch64__|__MACH__|__unix__|_MSC_VER)")
+CPP_PLATFORM = re.compile(
+    r"(__APPLE__|__linux__|_WIN32|__WIN32|TARGET_OS_|__arm64__|__aarch64__|__MACH__|__unix__|_MSC_VER)"
+)
 
 
 class _Visitor(ast.NodeVisitor):
@@ -75,7 +78,11 @@ class _Visitor(ast.NodeVisitor):
             full = ".".join([root] + parts[::-1])
             if full.startswith(FORBIDDEN_NUMPY_PREFIXES):
                 self.add(node, f"direct use of {full}")
-            if full.split(".")[0] == "numpy" and len(full.split(".")) == 2 and full.split(".")[1] in FORBIDDEN_NUMPY_FUNCS:
+            if (
+                full.split(".")[0] == "numpy"
+                and len(full.split(".")) == 2
+                and full.split(".")[1] in FORBIDDEN_NUMPY_FUNCS
+            ):
                 self.add(node, f"numpy {full.split('.')[1]} (use backend.matmul / backend.oaconvolve)")
             if full.split(".")[0] == "scipy":
                 self.add(node, f"direct use of {full}")
@@ -114,7 +121,10 @@ def audit_cpp(root: Path) -> list[str]:
                 out.append(f"{p.relative_to(root)}:{ln}: platform macro: {line.strip()}")
             m = CPP_BAD_IDENT.search(line)
             if m:
-                out.append(f"{p.relative_to(root)}:{ln}: forbidden identifier {m.group(0)!r} (no transforms / decompositions in C++)")
+                out.append(
+                    f"{p.relative_to(root)}:{ln}: forbidden identifier {m.group(0)!r} "
+                    "(no transforms / decompositions in C++)"
+                )
     return out
 
 
