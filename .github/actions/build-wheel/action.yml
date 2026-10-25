@@ -14,13 +14,16 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: ./.github/actions/setup-env
+    - name: Setup environment
+      uses: ./.github/actions/setup-env
 
     - if: inputs.sync-dev == 'true'
+      name: Sync dev dependencies
       run: uv sync --locked --no-install-project
       shell: bash
 
-    - run: uv build --wheel $BUILD_ARGS
+    - name: Build wheel
+      run: uv build --wheel $BUILD_ARGS
       shell: bash
       env:
         BUILD_ARGS: ${{ inputs.build-args }}
