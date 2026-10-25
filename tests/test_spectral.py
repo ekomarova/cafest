@@ -89,6 +89,24 @@ def _peak_error_bins(kind, snr_db, n=512, f0=0.1234, seed=0):
     return (grid[int(np.argmax(s))] - f0) * n
 
 
+@pytest.mark.parametrize("n,fr,snr", CASES)
+def test_capon_sample_form_equals_an_independent_direct_computation(n, fr, snr):
+    """Capon from the biased sample autocorrelation matrix (capon-sample), written from the definition with plain loops,
+    an explicit inverse per frequency and no FFT: r[l] = (1/N) sum_n x[n+l] conj(x[n]), R[i, j] = r[i - j], P(f) = 1 / (e^H R^-1 e)."""
+    x = g8.tones(n, fr, snr, seed=n + int(snr))
+    r = np.array([np.sum(x[l:] * np.conj(x[:n - l])) / n for l in range(P)])
+    R = np.array([[r[i - j] if i >= j else np.conj(r[j - i]) for j in range(P)] for i in range(P)])
+    freqs = fr[0] + np.linspace(-2.0, 2.0, 41) / n                           # a few bins around the first tone
+    p_direct = np.empty(freqs.shape[0])
+    for m, f in enumerate(freqs):
+        e = np.exp(2j * np.pi * f * np.arange(P))
+        p_direct[m] = 1.0 / np.real(np.conj(e) @ np.linalg.inv(R) @ e)
+    R_package = sp.toeplitz_hermitian(sp.acm_sample(x, P))
+    np.testing.assert_allclose(R_package, R, rtol=1e-10, atol=1e-12)
+    p_package = sp.capon_pseudospectrum(R_package, freqs, 1.0)
+    np.testing.assert_allclose(p_package, p_direct, rtol=1e-7)
+
+
 @pytest.mark.parametrize("kind", ["music", "capon"])
 def test_noiseless_limit_peak_on_the_tone(kind):
     assert abs(_peak_error_bins(kind, 100.0)) < 2e-3
