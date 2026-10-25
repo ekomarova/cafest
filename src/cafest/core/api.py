@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
@@ -70,7 +70,7 @@ class Stages:
         self.t = {"pre": 0.0, "fft": 0.0, "mid": 0.0, "post": 0.0}
 
     @contextmanager
-    def __call__(self, name: str) -> Iterator[None]:
+    def __call__(self, name: str) -> Generator[None]:
         """Context manager that adds the elapsed time of its body to stage `name`."""
         t0 = time.perf_counter()
         try:
