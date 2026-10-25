@@ -57,7 +57,7 @@ def run_metadata(extra: dict | None = None) -> dict:
         "python": sys.version.split()[0],
         "numpy": np.__version__,
         "scipy": backend.scipy_version(),
-        "chip": sh("sysctl", "-n", "machdep.cpu.brand_string"),
+        "chip": sh("sysctl", "-n", "machdep.cpu.brand_string") or platform.processor(),
         "p_cores": sh("sysctl", "-n", "hw.perflevel0.physicalcpu"),
         "e_cores": sh("sysctl", "-n", "hw.perflevel1.physicalcpu"),
         "macos": sh("sw_vers", "-productVersion"),

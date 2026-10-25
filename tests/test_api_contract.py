@@ -1,6 +1,7 @@
 """The API contract is frozen. A change of any schema element below must bump CONTRACT_VERSION and tests/contract_v1.json."""
 
 import json
+import platform
 import sys
 from pathlib import Path
 
@@ -71,7 +72,7 @@ def test_run_metadata_contains_what_part_2_must_record():
     md = cafest.run_metadata({"series": "x"})
     for k in ("contract_version", "build", "python", "numpy", "scipy", "chip", "backend", "VECLIB_MAXIMUM_THREADS", "git_commit", "series"):
         assert k in md
-    assert md["build"]["native_release"] is True and md["build"]["machine"] == "arm64" and md["contract_version"] == "1.0"
+    assert md["build"]["native_release"] is True and md["build"]["machine"] == platform.machine() and md["contract_version"] == "1.0"
     assert md["backend"]["dtype"] == "complex128"
 
 

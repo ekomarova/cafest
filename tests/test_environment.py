@@ -1,7 +1,8 @@
-"""Platform / toolchain / backend sanity (Apple Silicon, CPU only)."""
+"""Platform / toolchain / backend sanity (macOS arm64, Linux, Windows; CPU only)."""
 
 import platform
 import re
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -10,8 +11,11 @@ import scipy.signal
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_native_arm64_python():
-    assert platform.machine() == "arm64"
+def test_native_python_for_a_supported_machine():
+    if sys.platform == "darwin":
+        assert platform.machine() == "arm64"
+    else:
+        assert platform.machine().lower() in {"x86_64", "amd64", "aarch64", "arm64"}
 
 
 def test_native_module_builds_with_target_standard():

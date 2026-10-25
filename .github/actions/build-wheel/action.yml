@@ -1,0 +1,10 @@
+name: Build wheel
+description: Build wheel package; nothing is uploaded or stored
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-env
+
+    - run: uv build --wheel
+      shell: bash
