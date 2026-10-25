@@ -38,6 +38,6 @@ cmake.args = ["--preset=windows-release"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
-  "sanity: fast acceptance tests (part 1b)",
+  "sanity: fast acceptance tests with known answers",
   "slow: long-running tests",
 ]

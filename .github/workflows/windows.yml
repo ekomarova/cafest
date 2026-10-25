@@ -1,4 +1,4 @@
-name: Windows
+name: Windows-Wheel
 
 # Manual run only for now (Actions tab -> Run workflow)
 on:

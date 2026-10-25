@@ -1,21 +1,43 @@
-"""hierarchical: hierarchical search = coarse fft-unpadded (or parabolic-interp on fft-unpadded) then a fine band search by czt (CZT) or filterbank (overlap-save / scipy).
+"""hierarchical: hierarchical search = coarse fft-unpadded (or parabolic-interp on fft-unpadded) then a fine band search
+by czt (CZT) or filterbank (overlap-save / scipy).
 
-A composition of existing methods. A two-stage search with a fine DFT at a fixed lag is already published (Grin, Ershov, Morozov 2019 [6]), so hierarchical is not presented as a new method.
+A composition of existing methods. A two-stage search with a fine DFT at a fixed lag is already published (Grin, Ershov,
+Morozov 2019 [6]), so hierarchical is not presented as a new method.
 """
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
-from ..core.api import PACKAGE, Result, methods, register
+from ..core.api import PACKAGE, Result, Stages, methods, register
 from ..core.grid import GridSpec
-from ..core.peak import argmax_abs
 
 
-@register("hierarchical", PACKAGE, "hierarchical: coarse fft-unpadded/parabolic-interp, fine czt/filterbank in a band around the coarse peak (mode B: coarse fft-unpadded over lags first)",
-          refine=True)
-def hierarchical(s1, s2, grid, *, stages, coarse="fft-unpadded", fine="czt", k=1, halfwidth_hz=50.0, halfwidth_min_bins=1.0, step_hz=0.01,
-       c=2, **_):
+@register(
+    "hierarchical",
+    PACKAGE,
+    "hierarchical: coarse fft-unpadded/parabolic-interp, fine czt/filterbank in a band around the coarse peak "
+    "(mode B: coarse fft-unpadded over lags first)",
+    refine=True,
+)
+def hierarchical(
+    s1: np.ndarray,
+    s2: np.ndarray,
+    grid: GridSpec,
+    *,
+    stages: Stages,
+    coarse: str = "fft-unpadded",
+    fine: str = "czt",
+    k: int = 1,
+    halfwidth_hz: float = 50.0,
+    halfwidth_min_bins: float = 1.0,
+    step_hz: float = 0.01,
+    c: int = 2,
+    **_: Any,
+) -> Result:
+    """Coarse estimate, then the `fine` method on a band of +-w Hz around it with step step_hz."""
     reg = methods()
     if coarse == "fft-unpadded":
         cres = reg["fft-unpadded"].fn(s1, s2, grid, stages=stages, k=k)
@@ -34,5 +56,9 @@ def hierarchical(s1, s2, grid, *, stages, coarse="fft-unpadded", fine="czt", k=1
         fres = reg[fine].fn(s1, s2, fgrid, stages=stages, **({"c": c} if fine == "filterbank-overlap-save" else {}))
     else:
         raise ValueError("fine must be 'czt', 'filterbank-overlap-save' or 'filterbank-scipy'")
-    return Result(fres.f_hat, None, {"coarse_hz": cres.f_hat, "bin_hz": bin_hz, "fine": fine, "coarse": coarse,
-                                     "n_fine": fgrid.n_points}, fres.caf)
+    return Result(
+        fres.f_hat,
+        None,
+        {"coarse_hz": cres.f_hat, "bin_hz": bin_hz, "fine": fine, "coarse": coarse, "n_fine": fgrid.n_points},
+        fres.caf,
+    )

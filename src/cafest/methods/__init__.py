@@ -1,5 +1,7 @@
 """Importing this package registers all methods."""
 
+from __future__ import annotations
+
 from . import (  # noqa: F401
     block_decim,
     capon_music,

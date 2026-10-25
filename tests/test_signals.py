@@ -1,5 +1,7 @@
 """Generator: constant envelope, phase continuity, SNR, delay and shift, reproducibility."""
 
+from __future__ import annotations
+
 import numpy as np
 import pytest
 
@@ -12,9 +14,9 @@ def test_msk_constant_envelope_and_continuous_phase():
     p = generate(SignalSpec(n=20000, delay=3.7), seed=1)
     assert np.max(np.abs(np.abs(p.ref_clean) - 1.0)) < 1e-12
     n = np.arange(20000)
-    base = p.ref_clean * np.exp(-2j * np.pi * 30e3 * (n - 3.7) / FS)   # remove carrier
+    base = p.ref_clean * np.exp(-2j * np.pi * 30e3 * (n - 3.7) / FS)  # remove carrier
     dphi = np.angle(base[1:] * np.conj(base[:-1]))
-    assert np.max(np.abs(dphi)) <= 0.5 * np.pi * R / FS * (1 + 1e-9)    # |dphi| <= (pi/2) / (T fs): no phase jumps
+    assert np.max(np.abs(dphi)) <= 0.5 * np.pi * R / FS * (1 + 1e-9)  # |dphi| <= (pi/2) / (T fs): no phase jumps
 
 
 @pytest.mark.parametrize("mod,vals", [("psk2", 2), ("psk4", 4), ("qam16", 3)])
@@ -23,7 +25,7 @@ def test_other_modulations(mod, vals):
     base = p.ref_clean * np.exp(-2j * np.pi * 30e3 * np.arange(20000) / FS)
     if mod == "qam16":
         assert len(np.unique(np.round(np.abs(base), 9))) == 3
-        assert abs(np.mean(np.abs(base) ** 2) - 1.0) < 0.05          # unit mean power
+        assert abs(np.mean(np.abs(base) ** 2) - 1.0) < 0.05  # unit mean power
     else:
         assert np.max(np.abs(np.abs(base) - 1.0)) < 1e-12
         octants = np.unique(np.mod(np.round(np.angle(base) / (np.pi / 4)), 8))
@@ -48,10 +50,10 @@ def test_snr_ensemble_and_single_realisation(snr):
         w = p.rx - p.rx_clean
         ratios.append(np.mean(np.abs(w) ** 2) / p.noise_var)
         rel_dev.append(abs(np.mean(np.abs(p.ref - p.ref_clean) ** 2) / p.noise_var - 1))
-    assert abs(np.mean(ratios) - 1.0) < 0.01                          # ensemble mean within 1%
-    assert np.mean(np.array(rel_dev) < 5 / np.sqrt(n)) > 0.99          # per-realisation deviation within 5 sigma
+    assert abs(np.mean(ratios) - 1.0) < 0.01  # ensemble mean within 1%
+    assert np.mean(np.array(rel_dev) < 5 / np.sqrt(n)) > 0.99  # per-realisation deviation within 5 sigma
     p = generate(spec, seed=123)
-    assert abs(empirical_snr_db(p.rx_clean, p.rx) - snr) < 20 * np.log10(1 + 5 / np.sqrt(n))   # 5 sigma
+    assert abs(empirical_snr_db(p.rx_clean, p.rx) - snr) < 20 * np.log10(1 + 5 / np.sqrt(n))  # 5 sigma
 
 
 def test_noise_is_circular_complex_gaussian():
@@ -64,23 +66,23 @@ def test_noise_is_circular_complex_gaussian():
 
 def test_noisy_modes():
     spec = SignalSpec(n=1000, snr_db=5.0)
-    assert np.array_equal(generate(spec, 1).ref, generate(spec, 1).ref_clean)           # clean reference
+    assert np.array_equal(generate(spec, 1).ref, generate(spec, 1).ref_clean)  # clean reference
     pb = generate(SignalSpec(n=1000, snr_db=5.0, noisy="both"), 1)
     assert not np.array_equal(pb.ref, pb.ref_clean)
-    assert not np.allclose(pb.ref - pb.ref_clean, pb.rx - pb.rx_clean)                  # independent noise
+    assert not np.allclose(pb.ref - pb.ref_clean, pb.rx - pb.rx_clean)  # independent noise
     with pytest.raises(ValueError):
         generate(SignalSpec(n=10, snr_db=5.0, noisy="x"), 1)
 
 
 def test_integer_delay_is_a_shift_of_the_same_signal():
     a = generate(SignalSpec(n=3000, delay=0.0), seed=9).ref_clean
-    b = generate(SignalSpec(n=3000, delay=125.0), seed=9).ref_clean      # 125 samples = 2 bits
+    b = generate(SignalSpec(n=3000, delay=125.0), seed=9).ref_clean  # 125 samples = 2 bits
     np.testing.assert_allclose(b[125:], a[:-125], atol=1e-12)
 
 
 def test_fractional_delay_on_a_shifted_time_axis():
     half = generate(SignalSpec(n=2000, delay=0.5), seed=9).ref_clean
-    fine = generate(SignalSpec(n=4000, fs=2 * FS), seed=9).ref_clean     # same S(t) sampled at 2 fs, delay 0
+    fine = generate(SignalSpec(n=4000, fs=2 * FS), seed=9).ref_clean  # same S(t) sampled at 2 fs, delay 0
     np.testing.assert_allclose(half[1:], fine[1:-1:2][: len(half) - 1], atol=1e-12)
 
 
@@ -94,6 +96,7 @@ def test_shift_and_phase_applied_exactly():
 def test_known_shift_recovered_on_nodes_and_between():
     import cafest
     from cafest import GridSpec
+
     g = GridSpec(fs=FS, f_min=0.0, f_max=10000.0, df=1.0)
     for shift in (5000.0, 1234.4, 9999.5):
         p = generate(SignalSpec(n=10000, shift=shift, delay=1.3), seed=6)

@@ -7,15 +7,29 @@ The first M-1 outputs of each circular convolution are wrapped around and discar
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
+from typing import Any
+
 import numpy as np
 
 from ..core import backend
-from ..core.api import PACKAGE, Result, register
+from ..core.api import PACKAGE, Result, Stages, register
+from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
 from . import common
 
 
-def caf_filterbank_os(ref, rx, freqs, fs, lags=(0, 0), c=2, mem_budget_mb=256.0, stages=None, nfft=None):
+def caf_filterbank_os(
+    ref: np.ndarray,
+    rx: np.ndarray,
+    freqs: np.ndarray,
+    fs: float,
+    lags: tuple[int, int] = (0, 0),
+    c: int = 2,
+    mem_budget_mb: float = 256.0,
+    stages: Stages | None = None,
+    nfft: int | None = None,
+) -> tuple[np.ndarray, dict]:
     """A(lag, f) for lag in [lags[0], lags[1]] and every f in freqs: array (n_lags, F), plus a plan dict.
 
     Section FFT length: nfft if given (e.g. the GPU-code variant 8*step2(M)), else fast_len(c*M + M - 1).
@@ -32,9 +46,9 @@ def caf_filterbank_os(ref, rx, freqs, fs, lags=(0, 0), c=2, mem_budget_mb=256.0,
     nf = freqs.shape[0]
     out = np.empty((hi - lo + 1, nf), dtype=backend.DTYPE)
     fc = min(common.filters_per_chunk(nfft, mem_budget_mb), nf)
-    workspace = np.empty((fc, nfft), dtype=backend.DTYPE)          # reused for every chunk
+    workspace = np.empty((fc, nfft), dtype=backend.DTYPE)  # reused for every chunk
 
-    def tick(name):
+    def tick(name: str) -> AbstractContextManager[Any]:
         return common.stage(stages, name)
 
     with tick("pre"):
@@ -56,23 +70,43 @@ def caf_filterbank_os(ref, rx, freqs, fs, lags=(0, 0), c=2, mem_budget_mb=256.0,
             with tick("fft"):
                 z = backend.ifft(y, axis=1)
             with tick("post"):
-                valid = z[:, vs]                              # outputs b*step + (0 .. step-1)
+                valid = z[:, vs]  # outputs b*step + (0 .. step-1)
                 g0 = b * step
                 a, e = max(o0, g0), min(o1, g0 + step - 1)
                 out[a - o0 : e - o0 + 1, c0 : c0 + fc] = valid[:, a - g0 : e - g0 + 1].T
     return out, {"nfft": nfft, "step": step, "n_blocks": len(blocks), "filters_per_chunk": fc, "c": c}
 
 
-@register("filterbank-overlap-save", PACKAGE, "filter bank + overlap-save convolution; mode A = lag 0 (accuracy only)",
-          modes=("A", "B"))
-def filterbank_overlap_save(s1, s2, grid, *, stages, c=2, mem_budget_mb=256.0, nfft=None, lags=None, **_):
+@register(
+    "filterbank-overlap-save",
+    PACKAGE,
+    "filter bank + overlap-save convolution; mode A = lag 0 (accuracy only)",
+    modes=("A", "B"),
+)
+def filterbank_overlap_save(
+    s1: np.ndarray,
+    s2: np.ndarray,
+    grid: GridSpec,
+    *,
+    stages: Stages,
+    c: int = 2,
+    mem_budget_mb: float = 256.0,
+    nfft: int | None = None,
+    lags: tuple[int, int] | None = None,
+    **_: Any,
+) -> Result:
+    """Peak of the filter-bank CAF computed by overlap-save convolution (mode A: lag 0 only)."""
     freqs = grid.freqs()
     if lags is not None:
-        caf2d, plan = caf_filterbank_os(s1, s2, freqs, grid.fs, lags, c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft)
+        caf2d, plan = caf_filterbank_os(
+            s1, s2, freqs, grid.fs, lags, c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
+        )
         with stages("post"):
             i, j = argmax_abs_2d(caf2d)
         return Result(float(freqs[j]), float(lags[0] + i), plan, caf2d)
-    caf2d, plan = caf_filterbank_os(s1, s2, freqs, grid.fs, (0, 0), c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft)
+    caf2d, plan = caf_filterbank_os(
+        s1, s2, freqs, grid.fs, (0, 0), c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
+    )
     with stages("post"):
         caf = caf2d[0]
         k = argmax_abs(caf)

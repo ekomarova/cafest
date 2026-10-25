@@ -1,4 +1,7 @@
-"""hierarchical, capon-burg (Capon) and music (MUSIC) through the public API: sign convention, accuracy, composition, mode B."""
+"""hierarchical, capon-burg (Capon) and music (MUSIC) through the public API: sign convention, accuracy, composition,
+mode B."""
+
+from __future__ import annotations
 
 import numpy as np
 import pytest
@@ -15,12 +18,22 @@ def _pair(shift, n=10000, snr=20.0, seed=4, delay=0.3):
     return generate(SignalSpec(n=n, snr_db=snr, shift=shift, delay=delay), seed=seed)
 
 
-@pytest.mark.parametrize("method,kw,tol", [("hierarchical", {}, 0.6), ("capon-sample", {"order": 200}, 0.6), ("music", {"order": 200}, 0.6),
-                                           ("capon-burg", {}, 6.0), ("hierarchical", {"coarse": "parabolic-interp"}, 0.6)])
+@pytest.mark.parametrize(
+    "method,kw,tol",
+    [
+        ("hierarchical", {}, 0.6),
+        ("capon-sample", {"order": 200}, 0.6),
+        ("music", {"order": 200}, 0.6),
+        ("capon-burg", {}, 6.0),
+        ("hierarchical", {"coarse": "parabolic-interp"}, 0.6),
+    ],
+)
 @pytest.mark.parametrize("shift", [5004.37, -312.6, 30.2])
 def test_peak_is_at_plus_shift_d12(method, kw, tol, shift):
-    """One convention for all methods (also e(f) of Capon/MUSIC): a positive shift gives a positive frequency, negative a negative.
-    capon-burg (Burg) is an order of magnitude less accurate (about 40x the CRB, in the order scan on the development set), hence the loose tolerance."""
+    """One convention for all methods (also e(f) of Capon/MUSIC): a positive shift gives a positive frequency, negative
+    a negative.
+    capon-burg (Burg) is an order of magnitude less accurate (about 40x the CRB, in the order scan on the development
+    set), hence the loose tolerance."""
     p = _pair(shift)
     r = cafest.estimate(method, p.ref, p.rx, GRID, **kw)
     assert abs(r.f_hat - shift) < tol
@@ -33,7 +46,7 @@ def test_hierarchical_matches_the_fine_stage_alone_and_improves_the_coarse_estim
     r0 = cafest.estimate("fft-unpadded", p.ref, p.rx, GRID)
     d = r5.diagnostics
     assert d["coarse_hz"] == r0.f_hat and d["bin_hz"] == FS / 10000 and d["fine"] == "czt"
-    assert d["n_fine"] == int(np.ceil(60.0 / 0.01)) * 2 + 1                          # hw = max(50 Hz, 1 coarse bin = 60 Hz)
+    assert d["n_fine"] == int(np.ceil(60.0 / 0.01)) * 2 + 1  # hw = max(50 Hz, 1 coarse bin = 60 Hz)
     assert abs(r5.f_hat - shift) < abs(r0.f_hat - shift) and abs(r5.f_hat - shift) < 0.5
 
 
@@ -48,7 +61,7 @@ def test_hierarchical_with_filterbank_fine_stage_equals_czt_fine_stage(fine):
 
 
 def test_refinement_window_follows_max_of_50hz_and_one_coarse_bin():
-    p = _pair(1234.5, n=2000)                                                   # coarse bin fs/N = 300 Hz > 50 Hz
+    p = _pair(1234.5, n=2000)  # coarse bin fs/N = 300 Hz > 50 Hz
     r = cafest.estimate("music", p.ref, p.rx, GRID)
     assert r.diagnostics["n_fine"] == 2 * int(np.ceil(300.0 / 0.01)) + 1
     r = cafest.estimate("music", p.ref, p.rx, GRID, halfwidth_min_bins=0.0)
@@ -57,12 +70,16 @@ def test_refinement_window_follows_max_of_50hz_and_one_coarse_bin():
 
 def test_capon_burg_music_orders_follow_the_frozen_fractions_and_the_code_variant():
     p = _pair(2000.0, n=2200)
-    assert cafest.estimate("capon-burg", p.ref, p.rx, GRID).diagnostics["order"] == 11                       # 0.005 N (Burg, frozen)
-    assert cafest.estimate("capon-sample", p.ref, p.rx, GRID).diagnostics["order"] == 110               # 0.05 N
+    assert cafest.estimate("capon-burg", p.ref, p.rx, GRID).diagnostics["order"] == 11  # 0.005 N (Burg, frozen)
+    assert cafest.estimate("capon-sample", p.ref, p.rx, GRID).diagnostics["order"] == 110  # 0.05 N
     d = cafest.estimate("music", p.ref, p.rx, GRID).diagnostics
-    assert d["order"] == 110 and d["signal_dim"] == 1                                                # 0.05 N, one tone
-    assert cafest.estimate("capon-burg", p.ref, p.rx, GRID, code_variant=True).diagnostics["order"] == 24     # code variant N/90
-    assert cafest.estimate("music", p.ref, p.rx, GRID, code_variant=True).diagnostics["order"] == 20     # code variant N/110
+    assert d["order"] == 110 and d["signal_dim"] == 1  # 0.05 N, one tone
+    assert (
+        cafest.estimate("capon-burg", p.ref, p.rx, GRID, code_variant=True).diagnostics["order"] == 24
+    )  # code variant N/90
+    assert (
+        cafest.estimate("music", p.ref, p.rx, GRID, code_variant=True).diagnostics["order"] == 20
+    )  # code variant N/110
     assert cafest.estimate("music", p.ref, p.rx, GRID, order_frac=0.02).diagnostics["order"] == 44
     assert cafest.estimate("music", p.ref, p.rx, GRID, order=33, order_frac=0.02).diagnostics["order"] == 33
 

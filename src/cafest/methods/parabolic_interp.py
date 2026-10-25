@@ -1,10 +1,14 @@
-"""parabolic-interp: fft-unpadded, fft-zeropad or czt followed by 3-point parabolic interpolation of |A| around the peak."""
+"""parabolic-interp: fft-unpadded, fft-zeropad or czt followed by 3-point parabolic interpolation of |A| around the
+peak."""
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
-from ..core.api import PACKAGE, Result, methods, register
+from ..core.api import PACKAGE, Result, Stages, methods, register
+from ..core.grid import GridSpec
 from ..core.peak import argmax_abs
 from .fft_unpadded import fft_unpadded_spectrum
 
@@ -15,8 +19,24 @@ def parabolic_offset(ym: float, y0: float, yp: float) -> float:
     return 0.0 if den == 0.0 else 0.5 * (ym - yp) / den
 
 
-@register("parabolic-interp", PACKAGE, "parabolic interpolation of |A| around the peak of fft-unpadded, fft-zeropad or czt (mode B: coarse fft-unpadded over lags, then this)", refine=True)
-def parabolic_interp(s1, s2, grid, *, stages, base="fft-unpadded", k=1, **_):
+@register(
+    "parabolic-interp",
+    PACKAGE,
+    "parabolic interpolation of |A| around the peak of fft-unpadded, fft-zeropad or czt "
+    "(mode B: coarse fft-unpadded over lags, then this)",
+    refine=True,
+)
+def parabolic_interp(
+    s1: np.ndarray,
+    s2: np.ndarray,
+    grid: GridSpec,
+    *,
+    stages: Stages,
+    base: str = "fft-unpadded",
+    k: int = 1,
+    **_: Any,
+) -> Result:
+    """Refine the peak of the `base` method by parabolic interpolation of |A| through the three bins at the peak."""
     if base == "fft-unpadded":
         spec, f = fft_unpadded_spectrum(s1, s2, grid.fs, int(k), stages)
         with stages("post"):
@@ -24,7 +44,7 @@ def parabolic_interp(s1, s2, grid, *, stages, base="fft-unpadded", k=1, **_):
             inband = np.flatnonzero((f >= grid.f_min - 1e-9) & (f <= grid.f_max + 1e-9))
             j = int(inband[int(np.argmax(a[inband]))])
             n = a.shape[0]
-            d = parabolic_offset(a[(j - 1) % n], a[j], a[(j + 1) % n])      # the spectrum is periodic
+            d = parabolic_offset(a[(j - 1) % n], a[j], a[(j + 1) % n])  # the spectrum is periodic
             step = grid.fs / (k * n)
             f_hat = float(f[j] + d * step)
         return Result(f_hat, None, {"coarse_peak_hz": float(f[j]), "offset_bins": d, "bin_hz": step}, spec[inband])

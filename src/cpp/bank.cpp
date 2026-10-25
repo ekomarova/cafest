@@ -19,8 +19,8 @@ namespace {
 
 constexpr double kTwoPi = 6.283185307179586476925286766559;
 
-void bank_fill(const cplx* kref, std::size_t m, const double* freqs, std::size_t nf, double fs,
-               std::size_t width, cplx* out) {
+void bank_fill(const cplx* kref, std::size_t m, const double* freqs, std::size_t nf, double fs, std::size_t width,
+               cplx* out) {
     for (std::size_t i = 0; i < nf; ++i) {
         const double f = freqs[i];
         cplx* row = out + i * width;

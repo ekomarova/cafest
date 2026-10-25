@@ -14,6 +14,7 @@ def dft_direct(x: np.ndarray) -> np.ndarray:
 
 
 def idft_direct(x: np.ndarray) -> np.ndarray:
+    """O(N^2) inverse DFT with the 1/N factor: x[k] = (1/N) sum_m X[m] exp(+2 pi j k m / N)."""
     n = len(x)
     k = np.arange(n)
     w = np.exp(2j * np.pi * np.outer(k, k) / n)

@@ -1,4 +1,6 @@
-"""P0 check for timing runs (part 2): the module must come from site-packages of a regular (non-editable) Release install."""
+"""Install check for timing runs: cafest must come from site-packages of a regular (non-editable) Release install."""
+
+from __future__ import annotations
 
 import json
 import sys
@@ -16,5 +18,5 @@ if not info["native_release"]:
     problems.append("native modules are not a Release build")
 if info["machine"] != "arm64":
     problems.append("not arm64")
-print("P0:", "OK" if not problems else "FAILED: " + "; ".join(problems))
+print("install check:", "OK" if not problems else "FAILED: " + "; ".join(problems))
 sys.exit(1 if problems else 0)

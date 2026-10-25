@@ -1,7 +1,9 @@
 """block-decim: bias and RMSE of the frequency estimate as functions of the decimation d and the shift (dev seeds).
 
-Mode A (delay known), clean reference, SNR 10 dB, N = 10000, fs = 600 kHz, local band +-20 Hz around the shift, step 1 Hz,
-estimate = block-decim grid peak + 3-point parabolic refinement. CRB: scenario (a). Writes docs/logs/block_decim_study.csv.
+Mode A (delay known), clean reference, SNR 10 dB, N = 10000, fs = 600 kHz, local band +-20 Hz around the shift, step 1
+Hz,
+estimate = block-decim grid peak + 3-point parabolic refinement. CRB: scenario (a). Writes
+docs/logs/block_decim_study.csv.
 """
 
 from __future__ import annotations
@@ -48,9 +50,13 @@ def main(reps=300):
             err = np.array([e for e, _ in res])
             amp = float(np.mean([a for _, a in res]))
             base = amp if d == 1 else base
-            rmse = float(np.sqrt(np.mean(err ** 2)))
+            rmse = float(np.sqrt(np.mean(err**2)))
             rows.append((d, shift_c, float(err.mean()), rmse, rmse / sigma, amp / (base or amp), ""))
-            print(f"shift {shift_c:8.1f} d={d:3d}: bias {err.mean():+8.4f} Hz  rmse {rmse:8.4f} Hz  rmse/CRB {rmse/sigma:6.3f}  |A|/|A(d=1)| {amp/(base or amp):6.3f}", flush=True)
+            print(
+                f"shift {shift_c:8.1f} d={d:3d}: bias {err.mean():+8.4f} Hz  rmse {rmse:8.4f} Hz  "
+                f"rmse/CRB {rmse / sigma:6.3f}  |A|/|A(d=1)| {amp / (base or amp):6.3f}",
+                flush=True,
+            )
     with open("docs/logs/block_decim_study.csv", "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["d", "shift_hz", "bias_hz", "rmse_hz", "rmse_over_crb", "amp_ratio_vs_d1", "note"])

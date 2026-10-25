@@ -1,0 +1,59 @@
+name: Lint
+
+on:
+  pull_request:
+    paths:
+      - "**.py"
+      - "**.cpp"
+      - "**.hpp"
+      - "**.h"
+      - "ruff.toml"
+      - ".clang-format"
+      - ".clang-tidy"
+      - "CMakeLists.txt"
+      - ".github/actions/build-wheel/action.yml"
+      - ".github/workflows/lint.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/ruff-action@278981a28ce3188b1e39527901f38254bf3aac89 # v4.1.0
+      - uses: astral-sh/ruff-action@278981a28ce3188b1e39527901f38254bf3aac89 # v4.1.0
+        with:
+          args: "format --check --diff"
+
+  cpp:
+    name: C++
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ./.github/actions/build-wheel
+        with:
+          sync-dev: "true"
+          build-args: >-
+            --no-build-isolation -C build-dir=build/lint
+            -C cmake.define.CMAKE_EXPORT_COMPILE_COMMANDS=ON -C cmake.define.CMAKE_CXX_FLAGS=-Werror
+      - uses: cpp-linter/cpp-linter-action@7199741dec273a0d69231350812fdb766e275e4e # v2.9.2
+        id: linter
+        with:
+          style: file
+          tidy-checks: ""
+          database: build/lint
+          files-changed-only: false
+          ignore: "build|.github"
+      - name: Fail on lint errors
+        if: steps.linter.outputs.checks-failed > 0
+        run: exit 1

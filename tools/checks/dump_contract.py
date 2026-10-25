@@ -1,11 +1,15 @@
-"""Dump the frozen API contract (schema snapshot) to JSON: python tools/checks/dump_contract.py > tests/contract_v1.json"""
+"""Dump the frozen API contract (schema snapshot) to JSON: python tools/checks/dump_contract.py >
+tests/contract_v1.json"""
+
+from __future__ import annotations
 
 import dataclasses
 import inspect
 import json
 
 import cafest
-from cafest.core import backend, config as cfg
+from cafest.core import backend
+from cafest.core import config as cfg
 from cafest.core.api import Result, Stages
 from cafest.core.grid import GridSpec
 from cafest.core.signals import SignalSpec
@@ -36,8 +40,10 @@ def contract() -> dict:
             "backend": dataclass_fields(cfg.BackendCfg),
             "method": dataclass_fields(cfg.MethodCfg),
         },
-        "methods": {n: {"implementation": m.implementation, "modes": list(m.modes), "refine": m.refine}
-                    for n, m in sorted(cafest.list_methods().items())},
+        "methods": {
+            n: {"implementation": m.implementation, "modes": list(m.modes), "refine": m.refine}
+            for n, m in sorted(cafest.list_methods().items())
+        },
     }
 
 

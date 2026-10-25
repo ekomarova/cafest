@@ -1,5 +1,7 @@
 """Platform / toolchain / backend sanity (macOS arm64, Linux, Windows; CPU only)."""
 
+from __future__ import annotations
+
 import platform
 import re
 import sys

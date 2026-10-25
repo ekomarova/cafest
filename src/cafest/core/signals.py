@@ -13,36 +13,41 @@ from dataclasses import dataclass, field
 import numpy as np
 
 BITS_PER_SYMBOL = {"msk": 1, "psk2": 1, "psk4": 2, "qam16": 4}
-# QPSK phase for a bit pair: [11] -> pi/4, [01] -> 3pi/4, [00] -> 5pi/4, [10] -> 7pi/4 (symbol value = 2*b1 + b0 of the bit pair)
+# QPSK phase for a bit pair: [11] -> pi/4, [01] -> 3pi/4, [00] -> 5pi/4, [10] -> 7pi/4 (symbol value = 2*b1 + b0 of the
+# bit pair)
 _PSK4_PHASE = {0b11: np.pi / 4, 0b01: 3 * np.pi / 4, 0b00: 5 * np.pi / 4, 0b10: 7 * np.pi / 4}
 _QAM_LEVELS = np.array([-3.0, -1.0, 1.0, 3.0]) / np.sqrt(10.0)  # unit mean power for 16-QAM
 
 
 @dataclass(frozen=True)
 class SignalSpec:
+    """Parameters of one generated signal pair; frequencies in Hz, delay in samples."""
+
     modulation: str = "msk"
     fs: float = 600e3
     bitrate: float = 9600.0
     n: int = 10000
-    f0: float = 30e3          # carrier inside the envelope (default: fs = 600 kHz, f0 = 30 kHz)
-    delay: float = 0.0        # samples, may be fractional
-    shift: float = 0.0        # Doppler shift, Hz, continuous (not on a grid node)
-    phi: float = 0.0          # constant phase of the received copy
+    f0: float = 30e3  # carrier inside the envelope (default: fs = 600 kHz, f0 = 30 kHz)
+    delay: float = 0.0  # samples, may be fractional
+    shift: float = 0.0  # Doppler shift, Hz, continuous (not on a grid node)
+    phi: float = 0.0  # constant phase of the received copy
     snr_db: float | None = None  # None -> noiseless
-    noisy: str = "rx"         # "rx": clean reference; "both": noise in both channels with the same SNR
+    noisy: str = "rx"  # "rx": clean reference; "both": noise in both channels with the same SNR
 
 
 @dataclass
 class Pair:
-    ref: np.ndarray           # template aligned with rx (known delay); noisy if spec.noisy == "both"
+    """Reference and received signal (noisy and clean) with the noise variance and the spec that made them."""
+
+    ref: np.ndarray  # template aligned with rx (known delay); noisy if spec.noisy == "both"
     rx: np.ndarray
     ref_clean: np.ndarray
     rx_clean: np.ndarray
-    noise_var: float          # sigma^2 of each noisy channel (0 if noiseless)
+    noise_var: float  # sigma^2 of each noisy channel (0 if noiseless)
     spec: SignalSpec = field(repr=False)
 
 
-def _streams(seed) -> list[np.random.Generator]:
+def _streams(seed: int | np.random.SeedSequence) -> list[np.random.Generator]:
     ss = seed if isinstance(seed, np.random.SeedSequence) else np.random.SeedSequence(seed)
     return [np.random.default_rng(s) for s in ss.spawn(3)]
 
@@ -50,7 +55,7 @@ def _streams(seed) -> list[np.random.Generator]:
 PRE_SYMBOLS = 64  # symbols drawn before t = 0, so symbol k always has the same stream position for any delay
 
 
-def _draw(rng: np.random.Generator, high: int, size) -> np.ndarray:
+def _draw(rng: np.random.Generator, high: int, size: int | tuple[int, ...]) -> np.ndarray:
     return rng.integers(0, high, size)
 
 
@@ -63,8 +68,8 @@ def envelope(spec: SignalSpec, t: np.ndarray, rng: np.random.Generator) -> np.nd
     mod = spec.modulation
     if mod not in BITS_PER_SYMBOL:
         raise ValueError(f"unknown modulation {mod!r}")
-    T = BITS_PER_SYMBOL[mod] / spec.bitrate
-    k = np.floor(t / T).astype(np.int64)
+    t_sym = BITS_PER_SYMBOL[mod] / spec.bitrate
+    k = np.floor(t / t_sym).astype(np.int64)
     kmin, kmax = -PRE_SYMBOLS, int(k.max())
     if int(k.min()) < kmin:
         raise ValueError(f"requested time earlier than {PRE_SYMBOLS} symbols before t = 0")
@@ -73,9 +78,9 @@ def envelope(spec: SignalSpec, t: np.ndarray, rng: np.random.Generator) -> np.nd
     carrier = np.exp(2j * np.pi * spec.f0 * t)
     if mod == "msk":
         b = _draw(rng, 2, nsym) * 2 - 1
-        csum = np.concatenate(([0], np.cumsum(b)[:-1]))      # phase accumulated before each symbol
-        frac = t / T - k                                      # position inside the symbol, [0, 1)
-        phase = 0.5 * np.pi * (csum[idx] + b[idx] * frac)     # h = 0.5: +-pi/2 per bit
+        csum = np.concatenate(([0], np.cumsum(b)[:-1]))  # phase accumulated before each symbol
+        frac = t / t_sym - k  # position inside the symbol, [0, 1)
+        phase = 0.5 * np.pi * (csum[idx] + b[idx] * frac)  # h = 0.5: +-pi/2 per bit
         return carrier * np.exp(1j * phase)
     if mod == "psk2":
         return carrier * (_draw(rng, 2, nsym) * 2.0 - 1.0)[idx]
@@ -83,7 +88,7 @@ def envelope(spec: SignalSpec, t: np.ndarray, rng: np.random.Generator) -> np.nd
         sym = _draw(rng, 4, nsym)
         ph = np.array([_PSK4_PHASE[int(v)] for v in range(4)])
         return carrier * np.exp(1j * ph[sym])[idx]
-    lv = _QAM_LEVELS[_draw(rng, 4, (nsym, 2))]               # qam16: one draw of (nsym, 2) levels
+    lv = _QAM_LEVELS[_draw(rng, 4, (nsym, 2))]  # qam16: one draw of (nsym, 2) levels
     return carrier * (lv[:, 0] + 1j * lv[:, 1])[idx]
 
 
@@ -91,13 +96,14 @@ def _noise(rng: np.random.Generator, n: int, var: float) -> np.ndarray:
     return (rng.standard_normal(n) + 1j * rng.standard_normal(n)) * np.sqrt(var / 2.0)
 
 
-def generate(spec: SignalSpec, seed) -> Pair:
+def generate(spec: SignalSpec, seed: int | np.random.SeedSequence) -> Pair:
     """Generate a reference/received pair; bit-for-bit reproducible for a given seed."""
     rng_sym, rng_n1, rng_n2 = _streams(seed)
     nidx = np.arange(spec.n, dtype=np.float64)
     ref_clean = np.ascontiguousarray(envelope(spec, (nidx - spec.delay) / spec.fs, rng_sym), dtype=np.complex128)
     rx_clean = np.ascontiguousarray(
-        ref_clean * np.exp(1j * (2 * np.pi * spec.shift * nidx / spec.fs + spec.phi)), dtype=np.complex128)
+        ref_clean * np.exp(1j * (2 * np.pi * spec.shift * nidx / spec.fs + spec.phi)), dtype=np.complex128
+    )
     if spec.snr_db is None:
         return Pair(ref_clean.copy(), rx_clean.copy(), ref_clean, rx_clean, 0.0, spec)
     var = float(np.mean(np.abs(ref_clean) ** 2) / 10.0 ** (spec.snr_db / 10.0))
@@ -112,5 +118,6 @@ def generate(spec: SignalSpec, seed) -> Pair:
 
 
 def empirical_snr_db(clean: np.ndarray, noisy: np.ndarray) -> float:
+    """Measured SNR in dB of a noisy signal against its clean version."""
     w = noisy - clean
     return float(10.0 * np.log10(np.mean(np.abs(clean) ** 2) / np.mean(np.abs(w) ** 2)))

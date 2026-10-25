@@ -1,10 +1,11 @@
 """Stored estimates of every method on fixed scenarios: detects accidental changes of results."""
 
+from __future__ import annotations
+
 import json
 
 import numpy as np
 import pytest
-
 from make_snapshots import OUT, compute
 
 STORED = json.loads(OUT.read_text()) if OUT.exists() else {}

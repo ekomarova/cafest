@@ -1,43 +1,55 @@
 """fft-unpadded: spectrum of the product rx * conj(ref), computed without zero padding.
 
 The product is first summed over consecutive blocks of K samples (K = 1: no summing), which shortens it to N // K points
-and raises the SNR of a coherent tone (the tone adds up, the noise does not); its FFT then has bins of width fs / N (for K = 1). The FFT is a library call,
-the block sum is written here. The frequency resolution is coarse, so this method is the starting point for
-the refinement methods.
+and raises the SNR of a coherent tone (the tone adds up, the noise does not); its FFT then has bins of width fs / N (for
+K = 1). The FFT is a library call, the block sum is written here. The frequency resolution is coarse, so this
+method is the starting point for the refinement methods.
 """
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
 from ..core import backend
-from ..core.api import LIBRARY, Result, register
-from ..core.grid import coarse_freqs
+from ..core.api import LIBRARY, Result, Stages, register
+from ..core.grid import GridSpec, coarse_freqs
 from ..core.peak import argmax_abs_2d
 from . import common
 
 
-def fft_unpadded_spectrum(s1, s2, fs, k, stages):
+def fft_unpadded_spectrum(
+    s1: np.ndarray, s2: np.ndarray, fs: float, k: int, stages: Stages
+) -> tuple[np.ndarray, np.ndarray]:
     """Full spectrum of the K-window sums of s2*conj(s1) and its frequency axis (sampling rate fs/K)."""
     n = s1.shape[0] // k
     if n < 2:
         raise ValueError("K too large for the signal length")
     with stages("pre"):
         p = s2 * np.conj(s1)
-        r = p[: n * k].reshape(n, k).sum(axis=1)          # sum inside each block of K
+        r = p[: n * k].reshape(n, k).sum(axis=1)  # sum inside each block of K
     with stages("fft"):
-        spec = backend.fft(r)                              # length n, no zero padding
+        spec = backend.fft(r)  # length n, no zero padding
     return spec, coarse_freqs(n, fs / k)
 
 
-def _inband(f, grid):
+def _inband(f: np.ndarray, grid: GridSpec) -> np.ndarray:
     idx = np.flatnonzero((f >= grid.f_min - 1e-9) & (f <= grid.f_max + 1e-9))
     if idx.size == 0:
         raise ValueError("no FFT bin inside [f_min, f_max]")
     return idx
 
 
-def _fft_unpadded_lags(s1, s2, grid, k, lags, stages, mem_budget_mb):
+def _fft_unpadded_lags(
+    s1: np.ndarray,
+    s2: np.ndarray,
+    grid: GridSpec,
+    k: int,
+    lags: tuple[int, int],
+    stages: Stages,
+    mem_budget_mb: float,
+) -> tuple[np.ndarray, np.ndarray, int]:
     """Mode B: unpadded spectra of the K-block sums for every lag; only the in-band bins are stored."""
     m = s1.shape[0]
     n = m // k
@@ -61,7 +73,18 @@ def _fft_unpadded_lags(s1, s2, grid, k, lags, stages, mem_budget_mb):
 
 
 @register("fft-unpadded", LIBRARY, "FFT without zero padding, K-block summation of the product", modes=("A", "B"))
-def fft_unpadded(s1, s2, grid, *, stages, k=1, lags=None, mem_budget_mb=256.0, **_):
+def fft_unpadded(
+    s1: np.ndarray,
+    s2: np.ndarray,
+    grid: GridSpec,
+    *,
+    stages: Stages,
+    k: int = 1,
+    lags: tuple[int, int] | None = None,
+    mem_budget_mb: float = 256.0,
+    **_: Any,
+) -> Result:
+    """Peak of the unpadded FFT of the K-block sums; mode A: one spectrum, mode B (lags given): one per lag."""
     k = int(k)
     if lags is not None:
         caf, fb, n = _fft_unpadded_lags(s1, s2, grid, k, lags, stages, mem_budget_mb)
@@ -72,4 +95,6 @@ def fft_unpadded(s1, s2, grid, *, stages, k=1, lags=None, mem_budget_mb=256.0, *
     with stages("post"):
         inband = _inband(f, grid)
         j = inband[int(np.argmax(np.abs(spec[inband])))]
-    return Result(float(f[j]), None, {"bin_hz": grid.fs / (k * spec.shape[0]), "freqs": f[inband], "K": k}, spec[inband])
+    return Result(
+        float(f[j]), None, {"bin_hz": grid.fs / (k * spec.shape[0]), "freqs": f[inband], "K": k}, spec[inband]
+    )
