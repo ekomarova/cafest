@@ -64,6 +64,8 @@ Open-source programs that compute a CAF or a similar delay-Doppler surface were 
 - [GNSS-SDR](https://github.com/gnss-sdr/gnss-sdr): acquisition stage, a CAF over Doppler and code phase.
 - [pyapril](https://github.com/pyapril/pyapril): passive-radar detectors in Python.
 - [caf_cookoff](https://github.com/Teque5/caf_cookoff): speed comparison of a filter-bank CAF in Python, Rust and Go.
+- [blah2](https://github.com/30hours/blah2): passive-radar delay-Doppler map in C++; non-overlapping blocks, a correlation by FFT in each block, then an FFT across blocks.
+- [passiveRadar](https://github.com/Max-Manning/passiveRadar): passive-radar range-Doppler in Python; a filter bank (one full-length correlation per frequency) and a block-decimation variant.
 - [Spectrum](https://github.com/cokelaer/spectrum): Capon and MUSIC spectra [13]; used here for cross-checking.
 
 ## Test data
