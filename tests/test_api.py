@@ -1,8 +1,7 @@
-"""Public API: registry, estimate() in both delay modes, run metadata, package hygiene."""
+"""Public API: registry, estimate() with and without lags, package hygiene."""
 
 from __future__ import annotations
 
-import platform
 from pathlib import Path
 
 import numpy as np
@@ -80,24 +79,6 @@ def test_estimate_argument_names():
     import inspect
 
     assert list(inspect.signature(cafest.estimate).parameters)[:4] == ["method", "ref", "rx", "grid"]
-
-
-def test_run_metadata_contains_what_part_2_must_record():
-    md = cafest.run_metadata({"series": "x"})
-    for k in (
-        "build",
-        "python",
-        "numpy",
-        "scipy",
-        "chip",
-        "backend",
-        "VECLIB_MAXIMUM_THREADS",
-        "git_commit",
-        "series",
-    ):
-        assert k in md
-    assert md["build"]["machine"] == platform.machine()
-    assert md["backend"]["dtype"] == "complex128"
 
 
 def test_no_network_access_in_the_package():

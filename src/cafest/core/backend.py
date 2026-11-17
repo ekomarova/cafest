@@ -144,10 +144,3 @@ def matmul(a: ArrayLike, b: ArrayLike) -> np.ndarray:
 def fftfreq(n: int, d: float = 1.0) -> np.ndarray:
     """Frequency axis of an n-point FFT with sample spacing d (axis helper, not a transform)."""
     return _sfft.fftfreq(int(n), d=d)
-
-
-def scipy_version() -> str:
-    """Version string of the installed SciPy."""
-    import scipy
-
-    return scipy.__version__

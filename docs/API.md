@@ -57,4 +57,3 @@ Details are in the docstrings (`help(...)`).
 - `cafest.core.crlb`: Cramér–Rao bounds for the frequency of a tone.
 - `cafest.core.config`: `load_config(path)`: experiment description from YAML.
 - `cafest.core.backend`: `configure(workers=N)`: FFT threads.
-- `cafest.build_info()`, `cafest.run_metadata()`: environment record for experiment results.
