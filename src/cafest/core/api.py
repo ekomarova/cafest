@@ -14,24 +14,18 @@ from numpy.typing import ArrayLike
 from . import backend
 from .grid import GridSpec
 
-LIBRARY, PACKAGE = "library", "package"
-
 
 @dataclass
 class Result:
     """Outcome of one estimate() call.
 
-    f_hat: estimated frequency shift of rx relative to ref, Hz (positive when rx is shifted up).
-    tau_hat: lag in samples of the CAF maximum (only when estimate() got `lags`, otherwise None).
+    f_hat: frequency shift of rx relative to ref, Hz (positive when rx is shifted up).
+    tau_hat: lag of the CAF maximum in samples; None without `lags`.
     caf: CAF on the grid, kept only with keep_caf=True; shape (n_freqs,), or (n_lags, n_freqs) with `lags`.
-    diagnostics: run information used to compare methods. Always present:
-      implementation: "library" (plain library call) or "package" (algorithm written in this package);
-      input_copied: True if the inputs had to be converted to C-contiguous complex128;
-      stage_time: seconds spent in "pre", "fft", "mid" and "post";
-      backend_counts: number of backend calls (fft_calls, fft_lengths, czt_calls, oaconv_calls, svd_calls, eigh_calls,
-        solve_calls, matmul_calls); fft_lengths holds (length, batch, "fwd" or "inv").
-    With `lags`, also lags, n_lags and caf_bytes. Two-stage methods add two_stage, coarse_f_hat and coarse_tau. Each
-    method may add its own keys.
+    diagnostics: run information for comparing methods: input_copied (the inputs were converted to complex128),
+      stage_time (seconds in pre, fft, mid, post) and backend_counts (backend calls; fft_lengths holds (length, batch,
+      "fwd" or "inv")). With `lags` also lags, n_lags and caf_bytes; two-stage methods add two_stage, coarse_f_hat and
+      coarse_tau; a method may add its own keys.
     """
 
     f_hat: float
@@ -46,7 +40,6 @@ class MethodInfo:
 
     name: str
     fn: Callable
-    implementation: str  # LIBRARY or PACKAGE
     description: str
     lag_search: bool = False  # True: fn accepts lags=(lo, hi) and searches the lag window itself
     # True: with lags, a coarse fft-unpadded search finds the lag, then this method runs at that lag
@@ -57,14 +50,14 @@ _REGISTRY: dict[str, MethodInfo] = {}
 
 
 def register(
-    name: str, implementation: str, description: str, lag_search: bool = False, refine: bool = False
+    name: str, description: str, lag_search: bool = False, refine: bool = False
 ) -> Callable[[Callable], Callable]:
     """Decorator that registers a method function under `name`; a repeated name raises ValueError."""
 
     def decorator(fn: Callable) -> Callable:
         if name in _REGISTRY:
             raise ValueError(f"method {name!r} registered twice")
-        _REGISTRY[name] = MethodInfo(name, fn, implementation, description, lag_search, refine)
+        _REGISTRY[name] = MethodInfo(name, fn, description, lag_search, refine)
         return fn
 
     return decorator
@@ -157,14 +150,14 @@ def estimate(
     keep_caf: bool = False,
     **params: Any,
 ) -> Result:
-    """Estimate the frequency shift of the received signal `rx` relative to the reference `ref`.
+    """Estimate the frequency shift of `rx` relative to `ref`.
 
-    Convention: CAF(lag, f) = sum_k rx[k + lag] * conj(ref[k]) * exp(-2j*pi*f*k/fs), so a positive shift gives a
-    positive f_hat. The frequency grid is `grid`, ends included, in Hz.
+    CAF(lag, f) = sum_k rx[k + lag] * conj(ref[k]) * exp(-2j*pi*f*k/fs), so a positive shift gives a positive f_hat.
+    `grid` is in Hz, ends included.
 
-    Without `lags` the delay is known: `ref` and `rx` have equal length and are already aligned.
-    With `lags=(lo, hi)` the delay is unknown: the window of integer lags to search, with rx zero-extended outside its
-    length; `rx` may be longer than `ref`. The result then carries tau_hat, the lag of the maximum.
+    Without `lags` the delay is known: `ref` and `rx` have equal length and are aligned. With `lags=(lo, hi)` the
+    integer lags in that window are searched (rx is zero-extended and may be longer than `ref`) and the result has
+    tau_hat.
 
     Raises KeyError for an unknown method and ValueError for invalid signals or lags.
     """
@@ -187,7 +180,6 @@ def estimate(
             caf_bytes=int(result.caf.nbytes) if result.caf is not None else 0,
         )
     result.diagnostics.update(
-        implementation=info.implementation,
         stage_time=dict(stages.t),
         backend_counts=backend.counters.snapshot(),
         input_copied=input_copied,

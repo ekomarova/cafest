@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..core.api import PACKAGE, Result, Stages, methods, register
+from ..core.api import Result, Stages, methods, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs
 from .fft_unpadded import fft_unpadded_spectrum
@@ -19,7 +19,6 @@ def parabolic_offset(ym: float, y0: float, yp: float) -> float:
 
 @register(
     "parabolic-interp",
-    PACKAGE,
     "parabolic interpolation of |A| around the peak of fft-unpadded, fft-zeropad or czt "
     "(with lags: coarse search first)",
     refine=True,

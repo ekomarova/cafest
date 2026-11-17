@@ -16,7 +16,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..core import backend
-from ..core.api import PACKAGE, Result, Stages, methods, register
+from ..core.api import Result, Stages, methods, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs
 from . import spectral
@@ -108,7 +108,6 @@ def _capon_burg(
 
 @register(
     "capon-burg",
-    PACKAGE,
     "Capon (Burg AR + Musicus formula) around the coarse fft-unpadded peak (with lags: coarse search first)",
     refine=True,
 )
@@ -147,7 +146,6 @@ def capon_burg(
 
 @register(
     "capon-sample",
-    PACKAGE,
     "Capon from the biased sample autocorrelation matrix (as in an earlier implementation), reported separately",
     refine=True,
 )
@@ -185,7 +183,6 @@ def capon_sample(
 
 @register(
     "music",
-    PACKAGE,
     "MUSIC refinement around the coarse fft-unpadded peak (with lags: coarse search first)",
     refine=True,
 )

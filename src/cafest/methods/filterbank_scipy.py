@@ -6,7 +6,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..core import backend
-from ..core.api import PACKAGE, Result, Stages, register
+from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
 from . import common
@@ -42,7 +42,6 @@ def caf_filterbank_scipy(
 
 @register(
     "filterbank-scipy",
-    PACKAGE,
     "filter bank (own) + scipy.signal.oaconvolve; without lags: lag 0 only (accuracy only)",
     lag_search=True,
 )

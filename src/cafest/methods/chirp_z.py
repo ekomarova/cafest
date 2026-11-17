@@ -8,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..core import backend
-from ..core.api import LIBRARY, Result, Stages, register
+from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
 from . import common
@@ -16,7 +16,6 @@ from . import common
 
 @register(
     "czt",
-    LIBRARY,
     "CZT in the band with step df (Rabiner et al. 1969 [7]; with lags: one CZT per lag, strong baseline)",
     lag_search=True,
 )

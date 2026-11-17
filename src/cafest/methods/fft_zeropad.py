@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..core import backend
-from ..core.api import LIBRARY, Result, Stages, register
+from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
 from . import common
@@ -13,7 +13,6 @@ from . import common
 
 @register(
     "fft-zeropad",
-    LIBRARY,
     "FFT with zero padding to bin spacing df (with lags: one nfft = fs/df FFT per lag, naive baseline)",
     lag_search=True,
 )

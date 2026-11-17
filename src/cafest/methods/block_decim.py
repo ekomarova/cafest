@@ -22,7 +22,7 @@ from typing import Any
 import numpy as np
 
 from ..core import backend
-from ..core.api import PACKAGE, Result, Stages, register
+from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs_2d
 from . import common
@@ -120,7 +120,6 @@ def caf_blockdecim(
 
 @register(
     "block-decim",
-    PACKAGE,
     "block-decimated CAF with matrix product (Loginov et al. 2013 [1]); d = 1 is the exact CAF",
     lag_search=True,
 )

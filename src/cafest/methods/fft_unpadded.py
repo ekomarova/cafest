@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..core import backend
-from ..core.api import LIBRARY, Result, Stages, register
+from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec, coarse_freqs
 from ..core.peak import argmax_abs_2d
 from . import common
@@ -72,7 +72,6 @@ def _fft_unpadded_lags(
 
 @register(
     "fft-unpadded",
-    LIBRARY,
     "FFT without zero padding, K-block summation of the product",
     lag_search=True,
 )

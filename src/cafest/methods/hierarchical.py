@@ -9,13 +9,12 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..core.api import PACKAGE, Result, Stages, methods, register
+from ..core.api import Result, Stages, methods, register
 from ..core.grid import GridSpec
 
 
 @register(
     "hierarchical",
-    PACKAGE,
     "hierarchical: coarse fft-unpadded/parabolic-interp, fine czt/filterbank in a band around the coarse peak "
     "(with lags: coarse search first)",
     refine=True,

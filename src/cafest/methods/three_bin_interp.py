@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..core.api import PACKAGE, Result, Stages, register
+from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec
 from .fft_unpadded import fft_unpadded_spectrum
 
@@ -44,7 +44,6 @@ def logparabola_offset(rm: complex, r0: complex, rp: complex) -> float:
 
 @register(
     "three-bin-interp",
-    PACKAGE,
     "three-bin interpolation (Jacobsen / Candan / log-parabola) on the unpadded fft-unpadded spectrum "
     "(with lags: coarse search first)",
     refine=True,

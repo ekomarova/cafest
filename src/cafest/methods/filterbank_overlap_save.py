@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 
 from ..core import backend
-from ..core.api import PACKAGE, Result, Stages, register
+from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
 from . import common
@@ -79,7 +79,6 @@ def caf_filterbank_os(
 
 @register(
     "filterbank-overlap-save",
-    PACKAGE,
     "filter bank + overlap-save convolution; without lags: lag 0 only (accuracy only)",
     lag_search=True,
 )

@@ -14,7 +14,7 @@ from cafest.core.signals import SignalSpec, generate
 
 ROOT = Path(__file__).resolve().parents[1]
 
-COMMON_DIAGNOSTICS = {"backend_counts", "implementation", "input_copied", "stage_time"}
+COMMON_DIAGNOSTICS = {"backend_counts", "input_copied", "stage_time"}
 UNKNOWN_DELAY_DIAGNOSTICS = {"caf_bytes", "lags", "n_lags"}
 STAGE_NAMES = {"pre", "fft", "mid", "post"}
 COUNTER_KEYS = {
@@ -29,7 +29,7 @@ COUNTER_KEYS = {
 }
 
 
-def test_registry_contents_and_implementation():
+def test_registry_contents():
     m = cafest.list_methods()
     assert sorted(m) == [
         "block-decim",
@@ -45,10 +45,6 @@ def test_registry_contents_and_implementation():
         "parabolic-interp",
         "three-bin-interp",
     ]
-    library = {"fft-unpadded", "fft-zeropad", "czt"}
-    for name, info in m.items():
-        assert info.implementation in ("library", "package"), name
-        assert (info.implementation == "library") == (name in library), name
 
 
 def test_every_method_runs_in_known_delay_and_reports_the_diagnostics():
