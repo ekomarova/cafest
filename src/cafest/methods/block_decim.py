@@ -1,14 +1,14 @@
 """block-decim: block-decimated cross-ambiguity function (published method, implemented from its description).
 
-Source: Loginov et al. 2013 [1] (eq. 5-12), after Stein 1981 [10]; references are numbered
+Source: Loginov et al. 2013 [1], after Stein 1981 [10]; references are numbered
 as in docs/OVERVIEW.md. The implementation follows the algorithm description:
   r_n[k] = rx[k+n] conj(ref[k])                       (sign convention: the peak is at +shift)
   rn[l]  = sum_{j<d} r_n[l d + j],  l = 0..L-1, L = floor(M/d)      (non-overlapping blocks, rectangular window)
   Q(n,m) = FFT_{L'}{rn[l]}, zero padded to L' = fs/(d*df) so the bins fall on the grid (like fft-zeropad, but after
   decimation).
-All lags at once (eq. 9-10 of [1]): S0 = conj(ref) cut into L rows of d samples; for every offset rho = 0..d-1 the
+All lags at once: S0 = conj(ref) cut into L rows of d samples; for every offset rho = 0..d-1 the
 products P = S0 @ X_rho^T (X_rho = rx cut into blocks starting at rho) hold rn for the lags n = q d + rho on their
-diagonals q; diagonals are gathered into rows and transformed by one batched FFT (eq. 12). Only the band of P that the
+diagonals q; diagonals are gathered into rows and transformed by one batched FFT. Only the band of P that the
 lag window needs is computed, in row blocks sized from the memory budget. The approximation exp(-j 2 pi f j/fs) ~ 1
 inside a block needs |df| d / fs << 1 (sinc loss sin(pi f d/fs) / (d sin(pi f/fs))); the band must lie inside
 +-fs/(2d). d = 1 is the exact CAF.

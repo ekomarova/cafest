@@ -1,4 +1,4 @@
-"""three-bin-interp: standard three-bin interpolation formulas (Candan 2011 [5], Table I / eq. 13), checked by
+"""three-bin-interp: standard three-bin interpolation formulas (Candan 2011 [5], Table I), checked by
 independent transcription,
 asymptotics and the noiseless-bias magnitudes read from Candan's Fig. 2 (approximate)."""
 
@@ -28,7 +28,7 @@ def test_formulas_equal_a_literal_transcription_of_table_i():
         rm, r0, rp = rng.standard_normal(3) + 1j * rng.standard_normal(3)
         n = int(rng.integers(4, 2000))
         jac = np.real((rm - rp) / (2 * r0 - rm - rp))  # Table I, Jacobsen
-        can = np.tan(np.pi / n) / (np.pi / n) * np.real((rm - rp) / (2 * r0 - rm - rp))  # Table I / eq. 13
+        can = np.tan(np.pi / n) / (np.pi / n) * np.real((rm - rp) / (2 * r0 - rm - rp))  # Table I, Candan
         assert jacobsen_offset(rm, r0, rp) == pytest.approx(jac, rel=1e-13)
         assert candan_offset(rm, r0, rp, n) == pytest.approx(can, rel=1e-13)
 

@@ -6,7 +6,7 @@ These are STANDARD formulas from the literature (references numbered as in docs/
               (Jacobsen and Kootsookos 2007 [4]; the formula is taken as quoted in Candan 2011 [5], Table I, and was
               not checked against the original)
   candan      delta = tan(pi/N)/(pi/N) * (the Jacobsen expression)
-              (Candan 2011 [5], eq. 13 and Table I)
+              (Candan 2011 [5], Table I)
   logparabola delta = 0.5 (ln|R[k-1]| - ln|R[k+1]|) / (ln|R[k-1]| - 2 ln|R[k]| + ln|R[k+1]|)
               (parabola through ln|R|; exact for a Gaussian peak)
 R[k] are the complex DFT samples around the peak k (circular neighbours); delta is in bins of the N-point DFT of the
