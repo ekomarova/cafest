@@ -13,19 +13,9 @@ from cafest.core.signals import SignalSpec, generate
 
 ROOT = Path(__file__).resolve().parents[1]
 
-COMMON_DIAGNOSTICS = {"backend_counts", "input_copied", "stage_time"}
+COMMON_DIAGNOSTICS = {"input_copied", "stage_time"}
 UNKNOWN_DELAY_DIAGNOSTICS = {"caf_bytes", "lags", "n_lags"}
 STAGE_NAMES = {"pre", "fft", "mid", "post"}
-COUNTER_KEYS = {
-    "czt_calls",
-    "eigh_calls",
-    "fft_calls",
-    "fft_lengths",
-    "matmul_calls",
-    "oaconv_calls",
-    "solve_calls",
-    "svd_calls",
-}
 
 
 def test_registry_contents():
@@ -55,7 +45,6 @@ def test_every_method_runs_in_known_delay_and_reports_the_diagnostics():
         assert isinstance(r, cafest.Result) and np.isfinite(r.f_hat)
         assert COMMON_DIAGNOSTICS <= set(r.diagnostics), name
         assert set(r.diagnostics["stage_time"]) == STAGE_NAMES
-        assert set(r.diagnostics["backend_counts"]) == COUNTER_KEYS
         assert r.caf is None and r.tau_hat is None
 
 

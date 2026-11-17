@@ -117,3 +117,12 @@ def test_parameter_validation():
         cafest.estimate("capon-burg", p.ref, p.rx, GRID, acm="nope")
     with pytest.raises(ValueError):
         cafest.estimate("music", p.ref, p.rx, GRID, driver="nope")
+
+
+def test_music_svd_and_eigh_drivers_give_the_same_pseudo_spectrum():
+    p = generate(SignalSpec(n=4000, snr_db=20.0, shift=500.0), seed=9)
+    g = GridSpec(FS, 0.0, 2000.0, 100.0)
+    a = cafest.estimate("music", p.ref, p.rx, g, driver="svd", keep_caf=True)
+    b = cafest.estimate("music", p.ref, p.rx, g, driver="eigh", keep_caf=True)
+    sa, sb = np.abs(a.caf), np.abs(b.caf)
+    np.testing.assert_allclose(sa / sa.max(), sb / sb.max(), rtol=1e-6)  # same pseudo-spectrum => same projector

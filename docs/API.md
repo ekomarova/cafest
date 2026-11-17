@@ -26,7 +26,7 @@ Sign convention: `A(tau, f) = sum_k rx[k + tau] * conj(ref[k]) * exp(-2j*pi*f*k/
 | `f_hat` | estimated frequency shift, Hz |
 | `tau_hat` | lag of the maximum when `lags` is given, otherwise `None` |
 | `caf` | the CAF if `keep_caf=True`: `(F,)` without `lags`, `(n_lags, F)` with `lags`; its frequency axis depends on the method |
-| `diagnostics` | service information about the run (stage times, call counts); keys: `help(cafest.Result)` |
+| `diagnostics` | service information about the run (stage times); keys: `help(cafest.Result)` |
 
 ## Methods
 

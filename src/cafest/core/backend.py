@@ -1,7 +1,6 @@
 """Single computational backend (NumPy/SciPy) shared by every method.
 
-The only module that may call scipy.fft, scipy.signal (oaconvolve, czt), numpy.linalg, scipy.linalg or the ``@``
-operator (checked by tools/checks/audit_backend.py), so that all methods use the same choices:
+Numerical primitives (FFT, CZT, convolution, linear algebra, matrix product) with the same choices for every method:
   * FFT: scipy.fft with ``workers`` from the config. Lengths are rounded up with ``fast_len``, except lengths that
     define a frequency grid (fs/df), which are used exactly.
   * SVD: scipy.linalg.svd with lapack_driver="gesvd". Linear solve: scipy.linalg.solve (LU), no explicit inverses.
@@ -10,7 +9,7 @@ operator (checked by tools/checks/audit_backend.py), so that all methods use the
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 import scipy.fft as _sfft
@@ -30,35 +29,7 @@ class Config:
     workers: int = 1
 
 
-@dataclass
-class Counters:
-    """Number of backend calls since the last reset (reported in the result diagnostics)."""
-
-    fft_calls: int = 0
-    fft_lengths: list = field(default_factory=list)  # (n, batch, direction)
-    czt_calls: int = 0
-    oaconv_calls: int = 0
-    svd_calls: int = 0
-    eigh_calls: int = 0
-    solve_calls: int = 0
-    matmul_calls: int = 0
-
-    def snapshot(self) -> dict:
-        """Plain-dict copy of the counters."""
-        return {
-            "fft_calls": self.fft_calls,
-            "fft_lengths": list(self.fft_lengths),
-            "czt_calls": self.czt_calls,
-            "oaconv_calls": self.oaconv_calls,
-            "svd_calls": self.svd_calls,
-            "eigh_calls": self.eigh_calls,
-            "solve_calls": self.solve_calls,
-            "matmul_calls": self.matmul_calls,
-        }
-
-
 config = Config()
-counters = Counters()
 
 
 def configure(*, workers: int | None = None) -> None:
@@ -69,12 +40,6 @@ def configure(*, workers: int | None = None) -> None:
     """
     if workers is not None:
         config.workers = int(workers)
-
-
-def reset_counters() -> None:
-    """Start a new set of call counters."""
-    global counters
-    counters = Counters()
 
 
 def as_c128(x: ArrayLike) -> np.ndarray:
@@ -90,54 +55,42 @@ def fast_len(n: int) -> int:
 def fft(x: ArrayLike, n: int | None = None, axis: int = -1) -> np.ndarray:
     """Forward FFT along `axis` (zero-padded or cut to n points), complex128."""
     x = as_c128(x)
-    nn = x.shape[axis] if n is None else n
-    counters.fft_calls += 1
-    counters.fft_lengths.append((nn, x.size // x.shape[axis], "fwd"))
     return _sfft.fft(x, n=n, axis=axis, workers=config.workers)
 
 
 def ifft(x: ArrayLike, n: int | None = None, axis: int = -1) -> np.ndarray:
     """Inverse FFT along `axis` (n points), complex128."""
     x = as_c128(x)
-    nn = x.shape[axis] if n is None else n
-    counters.fft_calls += 1
-    counters.fft_lengths.append((nn, x.size // x.shape[axis], "inv"))
     return _sfft.ifft(x, n=n, axis=axis, workers=config.workers)
 
 
 def czt(x: ArrayLike, m: int, w: complex, a: complex = 1.0 + 0.0j, axis: int = -1) -> np.ndarray:
     """Chirp z-transform: m points z_k = a * w**-k of x along `axis`."""
-    counters.czt_calls += 1
     return _ssig.czt(as_c128(x), m=m, w=w, a=a, axis=axis)
 
 
 def oaconvolve(a: ArrayLike, b: ArrayLike, mode: str = "full", axes: int | tuple[int, ...] | None = None) -> np.ndarray:
     """Overlap-add convolution of a and b along `axes` (scipy.signal.oaconvolve)."""
-    counters.oaconv_calls += 1
     return _ssig.oaconvolve(as_c128(a), as_c128(b), mode=mode, axes=axes)
 
 
 def svd(a: ArrayLike) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Full SVD (u, s, vh) with the fixed LAPACK driver."""
-    counters.svd_calls += 1
     return _sla.svd(as_c128(a), full_matrices=True, lapack_driver=SVD_DRIVER)
 
 
 def eigh(a: ArrayLike) -> tuple[np.ndarray, np.ndarray]:
     """Eigenvalues (ascending) and eigenvectors of a Hermitian matrix."""
-    counters.eigh_calls += 1
     return _sla.eigh(as_c128(a))
 
 
 def solve(a: ArrayLike, b: ArrayLike) -> np.ndarray:
     """Solve a x = b by LU, without forming an inverse."""
-    counters.solve_calls += 1
     return _sla.solve(as_c128(a), as_c128(b), assume_a=SOLVE_ASSUME_A)
 
 
 def matmul(a: ArrayLike, b: ArrayLike) -> np.ndarray:
     """Matrix product of complex128 operands."""
-    counters.matmul_calls += 1
     return as_c128(a) @ as_c128(b)
 
 

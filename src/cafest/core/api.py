@@ -23,9 +23,8 @@ class Result:
     tau_hat: lag of the CAF maximum in samples; None without `lags`.
     caf: CAF on the grid, kept only with keep_caf=True; shape (n_freqs,), or (n_lags, n_freqs) with `lags`.
     diagnostics: run information for comparing methods: input_copied (the inputs were converted to complex128),
-      stage_time (seconds in pre, fft, mid, post) and backend_counts (backend calls; fft_lengths holds (length, batch,
-      "fwd" or "inv")). With `lags` also lags, n_lags and caf_bytes; two-stage methods add two_stage, coarse_f_hat and
-      coarse_tau; a method may add its own keys.
+      stage_time (seconds in pre, fft, mid, post). With `lags` also lags, n_lags and caf_bytes; two-stage methods add
+      two_stage, coarse_f_hat and coarse_tau; a method may add its own keys.
     """
 
     f_hat: float
@@ -165,7 +164,6 @@ def estimate(
         raise KeyError(f"unknown method {method!r}; known: {sorted(_REGISTRY)}")
     info = _REGISTRY[method]
     ref, rx, input_copied = _prepare_signals(ref, rx)
-    backend.reset_counters()
     stages = Stages()
     if lags is None:
         if ref.shape != rx.shape:
@@ -181,7 +179,6 @@ def estimate(
         )
     result.diagnostics.update(
         stage_time=dict(stages.t),
-        backend_counts=backend.counters.snapshot(),
         input_copied=input_copied,
     )
     if not keep_caf:

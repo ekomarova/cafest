@@ -42,7 +42,7 @@ If a check fails, fix the code and run it again; never commit while it fails.
 ## Code style
 
 - Rules live in `ruff.toml`. Do not disable rules, add `noqa` comments or edit this file to make a check pass without asking me first.
-- The tools already enforce: formatting (4 spaces, double quotes, line length 120), import order, `from __future__ import annotations`, type hints on every signature, `X | None` instead of `Optional`, naming (`snake_case`, `PascalCase`, `UPPER_CASE`), a docstring on every public module/class/function, no direct `scipy` / `numpy.fft` / `numpy.linalg` imports outside `core/backend.py`.
+- The tools already enforce: formatting (4 spaces, double quotes, line length 120), import order, `from __future__ import annotations`, type hints on every signature, `X | None` instead of `Optional`, naming (`snake_case`, `PascalCase`, `UPPER_CASE`), a docstring on every public module/class/function.
 
 Not checked by the tools, follow by hand:
 

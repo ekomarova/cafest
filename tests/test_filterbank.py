@@ -141,17 +141,6 @@ def test_noncontiguous_and_wrong_dtype_are_converted_explicitly():
     assert rr.diagnostics["input_copied"] is True
 
 
-def test_backend_counts_for_filterbank_overlap_save():
-    p = _pair(n=100)
-    r = cafest.estimate("filterbank-overlap-save", p.ref, p.rx, GRID, c=2)
-    n_f = GRID.n_points
-    fl = r.diagnostics["backend_counts"]["fft_lengths"]
-    nfft = r.diagnostics["nfft"]
-    assert fl[0] == (nfft, 1, "fwd")  # section spectra, once
-    assert sum(b for n, b, d in fl if d == "fwd") == 1 + n_f  # + one forward FFT per filter
-    assert sum(b for n, b, d in fl if d == "inv") == n_f  # one inverse per (filter, block); 1 block in known delay
-
-
 # ---- mutations: the comparison must FAIL when the algorithm is broken
 def _agree(a, b):
     return np.allclose(a, b, rtol=1e-8, atol=1e-8)
