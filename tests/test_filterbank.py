@@ -199,44 +199,38 @@ def test_mutation_discard_side_in_overlap_save_is_detected(monkeypatch):
     assert not _agree(bad, exp)
 
 
-# ---- C++ bank kernel vs reference/ and NumPy; strict argument contract
-def test_cpp_bank_matches_reference_and_numpy():
+# ---- filter bank vs reference/; workspace and argument contract
+def test_bank_matches_reference_for_every_width():
     ref = cx(257)
     freqs = np.array([0.0, 1.0, -37.5, 9999.0, -9999.0, 123456.789])
     for width in (257, 600):
         h = common.bank(ref, freqs, 600e3, width)
-        ho = common.bank_numpy(ref, freqs, 600e3, width)
-        np.testing.assert_allclose(h, ho, rtol=1e-12, atol=1e-12)
+        assert h.shape == (len(freqs), width) and h.dtype == np.complex128
         np.testing.assert_allclose(h[:, :257], bank_ref(ref, freqs, 600e3), rtol=1e-9, atol=1e-9)
         assert np.all(h[:, 257:] == 0)
 
 
 @pytest.mark.parametrize("m", [1, 2, 3, 10])
-def test_cpp_bank_small_sizes_and_workspace_reuse(m):
+def test_bank_small_sizes_and_workspace_reuse(m):
     ref, freqs = cx(m), np.array([5.0, -5.0])
     ws = np.full((4, m + 3), 7.0 + 0j)
     h = common.bank(ref, freqs, 1000.0, m + 3, out=ws)
-    np.testing.assert_allclose(h, common.bank_numpy(ref, freqs, 1000.0, m + 3), atol=1e-13)
+    expected = np.zeros((2, m + 3), complex)
+    expected[:, :m] = bank_ref(ref, freqs, 1000.0)
+    np.testing.assert_allclose(h, expected, atol=1e-13)
     assert np.shares_memory(h, ws) and np.all(ws[2:] == 7.0)  # only the requested rows are touched
 
 
-def test_cpp_bank_does_not_modify_inputs_and_rejects_bad_arguments():
-    from cafest import _bank
-
-    ref, freqs = common.conj_ref(cx(16)), np.arange(3.0)
-    out = np.empty((3, 20), complex)
+def test_bank_does_not_modify_inputs_and_rejects_bad_arguments():
+    ref, freqs = cx(16), np.arange(3.0)
     h0 = (hashlib.sha256(ref.tobytes()).hexdigest(), hashlib.sha256(freqs.tobytes()).hexdigest())
-    _bank.bank_fill(ref, freqs, 600e3, 20, out)
+    common.bank(ref, freqs, 600e3, 20)
     assert (hashlib.sha256(ref.tobytes()).hexdigest(), hashlib.sha256(freqs.tobytes()).hexdigest()) == h0
-    with pytest.raises(TypeError):
-        _bank.bank_fill(np.repeat(ref, 2)[::2], freqs, 600e3, 20, out)  # non-contiguous: no silent copy
-    with pytest.raises(TypeError):
-        _bank.bank_fill(ref.astype(np.complex64), freqs, 600e3, 20, out)  # wrong dtype
-    with pytest.raises(TypeError):
-        _bank.bank_fill(ref, freqs.astype(np.float32), 600e3, 20, out)
-    with pytest.raises(TypeError):
-        _bank.bank_fill(ref, freqs, 600e3, 20, np.empty((3, 20), np.complex64))
-    with pytest.raises(ValueError):
-        _bank.bank_fill(ref, freqs, 600e3, 10, np.empty((3, 10), complex))  # width < M
-    with pytest.raises(ValueError):
-        _bank.bank_fill(ref, freqs, 600e3, 20, np.empty((2, 20), complex))  # wrong rows
+    with pytest.raises(ValueError, match="smaller than the reference length"):
+        common.bank(ref, freqs, 600e3, 10)  # width < M
+    with pytest.raises(ValueError, match="out must be"):
+        common.bank(ref, freqs, 600e3, 20, out=np.empty((3, 20), np.complex64))  # wrong dtype
+    with pytest.raises(ValueError, match="out must be"):
+        common.bank(ref, freqs, 600e3, 20, out=np.empty((2, 20), complex))  # too few rows
+    with pytest.raises(ValueError, match="out must be"):
+        common.bank(ref, freqs, 600e3, 20, out=np.empty((3, 21), complex))  # wrong width

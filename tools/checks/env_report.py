@@ -33,8 +33,6 @@ def main() -> None:
     )
     print("memsize", sh("sysctl", "-n", "hw.memsize"))
     print("macOS", sh("sw_vers", "-productVersion"), sh("sw_vers", "-buildVersion"))
-    print("clang", sh("clang++", "--version").splitlines()[0])
-    print("xcode", sh("xcodebuild", "-version").replace("\n", " "))
     print("uv", sh("uv", "--version"))
     print("numpy", np.__version__, "scipy", scipy.__version__)
     print("has czt", hasattr(scipy.signal, "czt"), "has oaconvolve", hasattr(scipy.signal, "oaconvolve"))
@@ -49,9 +47,6 @@ def main() -> None:
         "dtype",
         backend.DTYPE.__name__,
     )
-    from cafest import _probe
-
-    print("native probe: __cplusplus", _probe.cplusplus(), "sizeof(complex<double>)", _probe.sizeof_complex())
     print("--- numpy.show_config ---")
     np.show_config()
     print("--- scipy.show_config ---")

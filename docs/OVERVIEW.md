@@ -1,42 +1,68 @@
 # cafest: overview
 
-`cafest` is a Python package with a C++ extension for estimating the frequency shift (Doppler) between two signals from their cross-ambiguity function (CAF). It has twelve estimation methods, a signal generator, Cramér–Rao bounds and a YAML experiment configuration. The call interface is in [API.md](API.md).
+`cafest` estimates the frequency shift (Doppler) between a reference signal and a received signal from their cross-ambiguity function (CAF). It has twelve methods behind one call, a test signal generator, Cramér–Rao bounds and a YAML experiment configuration. The call interface is in [API.md](API.md).
 
-## What it does
+## How it works
 
-Given a reference signal `ref` and a received signal `rx` (a shifted, noisy copy of it), `cafest` estimates the frequency shift in Hz: it evaluates the CAF and takes its maximum. The methods differ in how the function is computed and how precisely the maximum is located:
+Given a reference `ref` and a received signal `rx`, `cafest` evaluates the CAF and takes its maximum. The grid methods compute the CAF at every grid frequency, so their accuracy is limited by the grid step; the refiners find a coarse peak first and then locate it between grid nodes. The delay is either known (mode A) or searched over a window of lags (mode B).
 
-- **Direct computation on the grid** (`fft-unpadded`, `fft-zeropad`, `czt`, `filterbank-overlap-save`, `filterbank-scipy`, `block-decim`): the CAF is computed at every grid frequency. The accuracy is limited by the grid step.
-- **Refinement** (`parabolic-interp`, `three-bin-interp`, `capon-burg`, `capon-sample`, `music`, `hierarchical`): a coarse estimate is found first, then the peak is located between grid nodes.
+```mermaid
+flowchart LR
+    IN["ref, rx, frequency grid"] --> D{"delay"}
+    D -->|"known (mode A)"| CAF["CAF over frequencies"]
+    D -->|"unknown (mode B)"| WIN["CAF over a window of lags"]
+    WIN --> CAF
+    CAF --> G["peak on the grid:<br/>czt, fft-zeropad, filterbank-*, block-decim"]
+    CAF --> R["peak between nodes:<br/>parabolic-interp, three-bin-interp,<br/>hierarchical, capon-*, music"]
+```
 
-## Where each method comes from
+In mode B the refiners first find the lag with a coarse `fft-unpadded` search, then refine the frequency at that lag.
 
-"Own implementation" means the code is written in this package, not that the idea is new. "Libraries" means the heavy numerical step is a call into SciPy or NumPy; all such calls go through one module, `core/backend.py`. The peak search is shared (`core/peak.py`).
+## Methods and their sources
 
-| method | origin | implemented here | libraries |
-|---|---|---|---|
-| `filterbank-overlap-save` | Own implementation of the filter-bank CAF. The filter-bank form is known [14, 15]. Evaluation by overlap-save convolution [16] with the section spectra computed once and shared by all filters was not found in the sources checked (see below) | the filter bank (C++), splitting into sections, combining the results | FFT (`scipy.fft`) |
-| `filterbank-scipy` | Own implementation of the same filter bank with a ready-made convolution | the filter bank (C++) | `scipy.signal.oaconvolve` (overlap-add) |
-| `fft-unpadded` | Classical: spectrum of `rx * conj(ref)` | optional sum over blocks of `k` samples (`k = 1`: none) | `scipy.fft` |
-| `fft-zeropad` | Standard: FFT with zero padding to the grid step | | `scipy.fft` |
-| `czt` | Standard: chirp z-transform in a band [7] | | `scipy.signal.czt` |
-| `block-decim` | Published [1], after Stein [10] | block sums for all lags, rearrangement of the matrix diagonals | `scipy.fft`, matrix product (BLAS) |
-| `parabolic-interp` | Classical: parabola through three points | the parabola | coarse spectrum from `fft-unpadded`, `fft-zeropad` or `czt` |
-| `three-bin-interp` | Published [4, 5] (Jacobsen, Candan) and the log-parabola formula | the formulas | coarse spectrum from `fft-unpadded` |
-| `hierarchical` | Coarse grid, then a fine search in a narrow band: a general technique, applied to the CAF in [6] (there inside quasi-coherent accumulation over narrowband channels); not claimed as a contribution | the two-stage logic | the two stages are other methods |
-| `capon-burg` | Classical: Capon spectrum [2] with a Burg AR model [8, 9] | Burg model, Capon spectrum | `scipy.linalg` |
-| `capon-sample` | Classical: Capon spectrum [2] from the sample autocorrelation matrix | Capon spectrum | `scipy.linalg` |
-| `music` | Classical: MUSIC [3] | noise-subspace selection, MUSIC spectrum | `scipy.linalg` |
+The heavy numerical steps (FFT, CZT, convolution, SVD, matrix products) call SciPy or NumPy, always through `core/backend.py`. The peak search is shared (`core/peak.py`).
 
-Notes:
+| method | origin | implemented here |
+|---|---|---|
+| `fft-unpadded` | Classical: spectrum of `rx * conj(ref)` | optional sum over blocks of `k` samples |
+| `fft-zeropad` | Standard: FFT with zero padding to the grid step | |
+| `czt` | Standard: chirp z-transform in a band [7] | |
+| `filterbank-overlap-save` | The filter-bank form of the CAF [14, 15], evaluated by overlap-save convolution [16]; the spectra of the sections of `rx` are computed once and shared by all filters | the filter bank, splitting into sections, combining the results |
+| `filterbank-scipy` | The same filter bank with a ready-made convolution (`scipy.signal.oaconvolve`) | the filter bank |
+| `block-decim` | Published [1], after Stein [10] | block sums for all lags, rearrangement of the matrix diagonals |
+| `parabolic-interp` | Classical: parabola through three points | the parabola |
+| `three-bin-interp` | Published [4, 5] (Jacobsen, Candan) and the log-parabola formula | the formulas |
+| `hierarchical` | Coarse grid, then a fine search in a narrow band: a general technique, applied to the CAF in [6] | the two-stage logic |
+| `capon-burg` | Classical: Capon spectrum [2] with a Burg AR model [8, 9] | Burg model, Capon spectrum |
+| `capon-sample` | Classical: Capon spectrum [2] from the sample autocorrelation matrix | Capon spectrum |
+| `music` | Classical: MUSIC [3] | noise-subspace selection, MUSIC spectrum |
 
-- `filterbank-overlap-save` and `filterbank-scipy` run the same algorithm and differ only in the convolution. In the first, the sections of `rx` are transformed once and reused for every filter. The sources checked for the filter bank were [14] (Sec. 3.2 and its code: one full-length correlation per frequency), [1] and [6]; Stein [10] and the original of [15] were not checked.
-- `fft-zeropad` is the naive baseline of the speed comparison: with `nfft = fs/df` it computes one FFT of that length per lag.
-- `fft-unpadded` and `block-decim` use the same block sum: the first for one lag without zero padding, the second for all lags at once with the FFT padded to the grid.
-- `parabolic-interp` is biased on an unpadded spectrum (up to 0.23 bin for a noise-free tone, `N = 500`); on a fine grid the bias is negligible. This is a property of the method.
-- `three-bin-interp`: the formulas were checked against Candan [5] and by independent derivation, not against the original paper of Jacobsen and Kootsookos [4].
+- `filterbank-overlap-save` and `filterbank-scipy` run the same algorithm and differ only in the convolution.
+- The formulas of `three-bin-interp` were checked against Candan [5] and by independent derivation.
 
-### References
+## Test data
+
+`generate(SignalSpec(...), seed)` in `cafest.core.signals` returns a pair `ref`, `rx`. The reference is a complex baseband signal with a carrier (default `fs` = 600 kHz, carrier 30 kHz, 9600 bit/s, 10000 samples; `msk`, `psk2`, `psk4` or `qam16`) with random symbols. `rx` is the reference, optionally delayed (the delay may be fractional) and multiplied by `exp(j*2*pi*shift*n/fs)`, plus complex Gaussian noise at the requested SNR (`noisy="rx"`: only `rx` is noisy, `"both"`: the reference too). Symbols and noise come from independent streams of one `numpy.random.SeedSequence`, so a seed reproduces a pair.
+
+## What is checked
+
+- All CAF methods (`fft-zeropad`, `czt`, `filterbank-overlap-save`, `filterbank-scipy`, `block-decim` with `d=1`) give the same CAF as the direct sum from the definition.
+- Noiseless signals are recovered to numerical precision; noisy signals are compared with the Cramér–Rao bound [11, 12] by Monte-Carlo.
+- Capon and MUSIC agree with the independent `Spectrum` library [13] (optional extra `validation`) to numerical precision for the same covariance matrix.
+- The public interface is fixed by a snapshot test (`tests/contract_v1.json`).
+
+## Known limitations
+
+Found in the sanity tests (`tests/sanity/`); they matter when choosing parameters and are not defects.
+
+- **Lag bias in mode B.** The CAF is a plain sum over the overlap, so for short, strongly oversampled signals (MSK, 62.5 samples per bit, N = 2000) the maximum can fall one sample towards lag 0 (a delay of 7 gave 6). PSK2 does not show it, and it disappears when `s2` is long enough that all of `s1` overlaps at every lag.
+- **Refiners pick the lag with the unpadded coarse stage.** For MSK with a shift between FFT bins that lag curve is flat and scalloping can move its maximum by up to 2 samples; the grid methods find the lag from the fine grid.
+- **`parabolic-interp`** on an unpadded spectrum is biased by up to 0.234 bin without noise; on a fine grid the bias is negligible.
+- **`three-bin-interp`:** `jacobsen` and `candan` assume a tone that fills the whole frame (error below 5e-6 bin, but about 0.006 bin at 96% coverage and 0.14 bin at 75%); `logparabola` is exact only for a Gaussian peak (bias up to 0.166 bin on a rectangular-window spectrum).
+- **`capon-burg`** gives a divide-by-zero warning for a noise-free pure tone; finite SNR is assumed.
+- **`capon-sample` and `music`** at the order `p = 0.05 N` cost about `p^2 * F` operations (a few seconds per call at `N = 10000`, `F = 12001`) and use the autocorrelation of one record: two tones half a resolution cell apart (0.5 fs/N) are not resolved at N = 256, 30 dB.
+
+## References
 
 1. A. A. Loginov, D. S. Marychev, O. A. Morozov, V. R. Fidelman, "Algorithm of Computing the Ambiguity Function in the Task of Simultaneous Estimation of Time-Frequency Parameters of Signals" (in Russian), *Izv. vuzov. Povolzhsky region. Tech. sci.*, 2013, No. 3 (27), pp. 62-74.
 2. J. Capon, "High-resolution frequency-wavenumber spectrum analysis", *Proc. IEEE* 57(8), 1969, pp. 1408-1418.
@@ -55,11 +81,11 @@ Notes:
 15. R. Tolimieri, S. Winograd, "Computing the ambiguity surface", *IEEE Trans. Acoust., Speech, Signal Process.* ASSP-33(5), 1985, pp. 1239-1245.
 16. L. R. Rabiner, B. Gold, *Theory and Application of Digital Signal Processing*, Prentice-Hall, Englewood Cliffs, NJ, 1975.
 
-The originals of [4], [11] and [12] were not consulted; the formulas that depend on them (the Jacobsen formula, the tone bound) were verified by independent derivation and numerical tests.
+The originals of [4], [10], [11], [12] and [15] were not consulted; the formulas that depend on them (the Jacobsen formula, the tone bound) were verified by independent derivation and numerical tests.
 
-### Related software
+## Related software
 
-Open-source programs that compute a CAF or a similar delay-Doppler surface were surveyed on GitHub in October 2026; the survey is not exhaustive. We did not find a program that compares several CAF-based frequency-shift estimators on accuracy and speed, or combines them with interpolation, Capon or MUSIC refinement of the peak.
+Open-source programs that compute a CAF or a similar delay-Doppler surface, found on GitHub in October 2026 (the list is not exhaustive):
 
 - [GNSS-SDR](https://github.com/gnss-sdr/gnss-sdr): acquisition stage, a CAF over Doppler and code phase.
 - [pyapril](https://github.com/pyapril/pyapril): passive-radar detectors in Python.
@@ -67,46 +93,3 @@ Open-source programs that compute a CAF or a similar delay-Doppler surface were 
 - [blah2](https://github.com/30hours/blah2): passive-radar delay-Doppler map in C++; non-overlapping blocks, a correlation by FFT in each block, then an FFT across blocks.
 - [passiveRadar](https://github.com/Max-Manning/passiveRadar): passive-radar range-Doppler in Python; a filter bank (one full-length correlation per frequency) and a block-decimation variant.
 - [Spectrum](https://github.com/cokelaer/spectrum): Capon and MUSIC spectra [13]; used here for cross-checking.
-
-## Test data
-
-`cafest.core.signals.generate(SignalSpec(...), seed)` returns a pair `ref`, `rx`:
-
-1. **Reference.** A complex baseband signal with a carrier (default `fs` = 600 kHz, carrier 30 kHz, 9600 bit/s, 10000 samples) and random data symbols. Modulations: `msk`, `psk2`, `psk4`, `qam16`.
-2. **Received signal.** The reference, optionally delayed (the delay may be fractional) and multiplied by `exp(j*2*pi*shift*n/fs)`.
-3. **Noise.** Complex Gaussian noise at the requested SNR in dB. With `noisy="rx"` only `rx` is noisy; with `noisy="both"` the reference too.
-4. **Reproducibility.** Symbols and noise streams come from independent generators spawned from one `numpy.random.SeedSequence`, so the same seed gives the same signals.
-
-## Platform and install
-
-Developed on Apple Silicon (macOS, arm64); built and tested in CI on Linux and Windows (x86-64). CPU only, Python 3.12. GPU is not supported yet. Dependencies: NumPy, SciPy, PyYAML; the C++ extension (filter-bank kernel) is built with CMake and pybind11 (C++17).
-
-```
-uv sync                # environment from uv.lock
-uv pip install .       # builds the C++ extension
-pytest                 # about 15 s; the tests marked slow are the Monte-Carlo ones
-```
-
-## Layout
-
-| path | content |
-|---|---|
-| `src/cafest/core/` | API, grid, signal generator, Cramér–Rao bounds, config loader, FFT/CZT/linear-algebra backend |
-| `src/cafest/methods/` | the estimation methods, one module each |
-| `src/cpp/` | C++ kernel for the filter bank |
-| `configs/default.yaml` | default experiment |
-| `reference/` | slow reference implementations written straight from the definitions |
-| `tests/`, `tools/` | tests; scripts for checks, experiments and benchmarks |
-
-## What is checked
-
-- All CAF methods (`fft-zeropad`, `czt`, `filterbank-overlap-save`, `filterbank-scipy`, `block-decim` with `d=1`) give the same CAF as the direct sum from the definition.
-- Noiseless signals are recovered to numerical precision; noisy signals are compared with the Cramér–Rao bound [11, 12] by Monte-Carlo.
-- Capon and MUSIC agree with the independent `Spectrum` library [13] (optional extra `validation`) to numerical precision for the same covariance matrix.
-- The public interface is fixed by a snapshot test (`tests/contract_v1.json`).
-
-## Known limitations
-
-- `capon-burg` divides by the prediction-error power, so a noise-free pure tone gives a divide-by-zero warning; finite SNR is assumed.
-- `capon-sample` and `music` with the order `p = 0.05 N` cost about `p^2 * F` operations (a few seconds per call at `N = 10000`, `F = 12001`).
-- `fft-zeropad` needs `fs/df` to be an integer; `block-decim` needs `fs/(d*df)` to be an integer, `df` not coarser than the decimated resolution, and a band inside `+-fs/(2d)` (see [API.md](API.md)).

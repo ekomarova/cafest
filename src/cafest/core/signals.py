@@ -97,7 +97,12 @@ def _noise(rng: np.random.Generator, n: int, var: float) -> np.ndarray:
 
 
 def generate(spec: SignalSpec, seed: int | np.random.SeedSequence) -> Pair:
-    """Generate a reference/received pair; bit-for-bit reproducible for a given seed."""
+    """Generate a reference/received pair; bit-for-bit reproducible for a given seed.
+
+    `seed` is an int (or a list of ints, as numpy.random.SeedSequence accepts) or a SeedSequence. A SeedSequence
+    object is advanced by the call (its children are spawned), so passing the same object twice gives different
+    symbols; pass an int or a list to reproduce a pair.
+    """
     rng_sym, rng_n1, rng_n2 = _streams(seed)
     nidx = np.arange(spec.n, dtype=np.float64)
     ref_clean = np.ascontiguousarray(envelope(spec, (nidx - spec.delay) / spec.fs, rng_sym), dtype=np.complex128)

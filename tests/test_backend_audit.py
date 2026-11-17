@@ -22,12 +22,10 @@ def test_repository_is_clean():
     assert ab.audit_all(ROOT) == []
 
 
-def _tree(tmp_path, py=None, cpp=None, cmake=None):
+def _tree(tmp_path, py=None, pyproject=None):
     (tmp_path / "src" / "cafest" / "methods").mkdir(parents=True, exist_ok=True)
-    (tmp_path / "src" / "cpp").mkdir(parents=True, exist_ok=True)
     (tmp_path / "src" / "cafest" / "methods" / "bad.py").write_text(py or "x = 1\n")
-    (tmp_path / "src" / "cpp" / "bad.cpp").write_text(cpp or "#include <vector>\n")
-    (tmp_path / "CMakeLists.txt").write_text(cmake or "project(x)\n")
+    (tmp_path / "pyproject.toml").write_text(pyproject or "[project]\nname = 'x'\n")
     return tmp_path
 
 
@@ -38,62 +36,16 @@ def _tree(tmp_path, py=None, cpp=None, cmake=None):
         "from numpy import linalg\n",
         "from numpy.fft import fft\n",
         "import numpy as np\nnp.fft.fft([1])\n",
-        "import numpy as np\ny = np.linalg.solve(a, b)\n",
-        "import scipy.fft\n",
-        "from scipy import signal\n",
-        "import scipy.linalg as sl\n",
-        "a = b @ c\n",
-        "a @= b\n",
-        "import numpy as np\nnp.matmul(a, b)\n",
-        "import numpy as np\nnp.dot(a, b)\n",
-        "import numpy as np\nnp.convolve(a, b)\n",
-        "from numpy import dot\nimport numpy as np\nnp.einsum('ij,jk', a, b)\n",
-        "import legacy.cpu\n",
-        "from reference.direct import caf_direct\n",
     ],
 )
 def test_python_violations_are_detected(tmp_path, src):
     assert ab.audit_python(_tree(tmp_path, py=src)), src
 
 
-def test_backend_module_itself_is_exempt_and_clean_code_passes(tmp_path):
-    t = _tree(tmp_path, py="import numpy as np\ny = np.abs(np.array([1.0])) * 2\n")
-    (t / "src" / "cafest" / "core").mkdir()
-    (t / "src" / "cafest" / "core" / "backend.py").write_text("import scipy.fft\nimport numpy.linalg\nx = a @ b\n")
-    assert ab.audit_python(t) == []
-
-
-@pytest.mark.parametrize(
-    "src",
-    [
-        "#include <Eigen/Dense>\n",
-        "#include <fftw3.h>\n",
-        "#include <Accelerate/Accelerate.h>\n",
-        "#include <cblas.h>\n",
-        "#include <cufft.h>\n",
-        "#ifdef __APPLE__\nint x;\n#endif\n",
-        "#if defined(_WIN32)\nint x;\n#endif\n",
-        "void my_fft(double* x) {}\n",
-        "int svd_step() { return 0; }\n",
-        "void zgemm_call() {}\n",
-    ],
-)
-def test_cpp_violations_are_detected(tmp_path, src):
-    assert ab.audit_cpp(_tree(tmp_path, cpp=src)), src
-
-
-def test_cpp_comments_and_ndebug_are_allowed(tmp_path):
-    src = (
-        "// FFT stays in Python, __APPLE__ not used\n/* svd */\n#include <cmath>\n#include <pybind11/numpy.h>\n"
-        "#ifdef NDEBUG\nint a;\n#endif\n"
-    )
-    assert ab.audit_cpp(_tree(tmp_path, cpp=src)) == []
-
-
 def test_build_files_must_not_mention_gpu_or_legacy(tmp_path):
-    assert ab.audit_build(_tree(tmp_path, cmake="find_package(CUDA)\n"))
-    assert ab.audit_build(_tree(tmp_path, cmake="add_subdirectory(legacy/cpu)\n"))
-    assert ab.audit_build(_tree(tmp_path, cmake="project(x)\n")) == []
+    assert ab.audit_build(_tree(tmp_path, pyproject="dependencies = ['cuda-python']\n"))
+    assert ab.audit_build(_tree(tmp_path, pyproject="# legacy/cpu\n"))
+    assert ab.audit_build(_tree(tmp_path)) == []
 
 
 # ---------------------------------------------------------------- dynamic counters

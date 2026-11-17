@@ -19,7 +19,15 @@ LIBRARY, PACKAGE = "library", "package"
 
 @dataclass
 class Result:
-    """Outcome of one estimate() call; diagnostics keys are listed in docs/API.md."""
+    """Outcome of one estimate() call.
+
+    `diagnostics` is service information about the run (timings and call counts, used to compare methods).
+    Always present: implementation ("library" for a plain library call, "package" for an algorithm written in this
+    package), mode ("A" or "B"), input_copied, stage_time (seconds for "pre", "fft", "mid", "post") and
+    backend_counts (fft_calls, fft_lengths as (n, batch, "fwd" or "inv"), czt_calls, oaconv_calls, svd_calls,
+    eigh_calls, solve_calls, matmul_calls). Mode B adds lags, n_lags and caf_bytes; two-stage methods add two_stage,
+    coarse_f_hat and coarse_tau; methods add their own keys (for example nfft, n_blocks, order, d).
+    """
 
     f_hat: float
     tau_hat: float | None

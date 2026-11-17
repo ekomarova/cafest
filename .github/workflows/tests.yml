@@ -1,11 +1,23 @@
-name: Windows
+name: Tests
 
-# Manual run only for now (Actions tab -> Run workflow)
 on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "reference/**"
+      - "tools/checks/**"
+      - "configs/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".gitattributes"
+      - ".github/actions/**"
+      - ".github/workflows/tests.yml"
   workflow_dispatch:
 
 concurrency:
-  group: windows-${{ github.ref }}
+  group: tests-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -14,7 +26,7 @@ permissions:
 jobs:
   build:
     name: Build
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -26,7 +38,7 @@ jobs:
   tests:
     name: Tests
     needs: build
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout

@@ -1,4 +1,4 @@
-"""Build / install metadata recorded with every benchmark run (timing runs require a Release, non-editable install)."""
+"""Build / install metadata recorded with every benchmark run (timing runs require a regular, non-editable install)."""
 
 from __future__ import annotations
 
@@ -7,13 +7,14 @@ import platform
 from importlib import metadata
 from pathlib import Path
 
+# Version of the public interface. A change of the call, the result, the diagnostics keys, the config keys or the
+# method registry bumps it together with tests/contract_v1.json.
 CONTRACT_VERSION = "1.0"
 
 
 def build_info() -> dict:
-    """How the package was built and installed (editable or not, Release or not, C++ standard)."""
+    """How the package was built and installed (editable or not, where it was imported from)."""
     import cafest
-    from cafest import _bank, _probe
 
     editable = False
     try:
@@ -27,11 +28,8 @@ def build_info() -> dict:
     return {
         "version": cafest.__version__,
         "package_file": str(pkg_file),
-        "native_file": str(Path(_bank.__file__).resolve()),
         "in_site_packages": "site-packages" in pkg_file.parts,
         "editable_install": editable,
-        "native_release": bool(_probe.native_release()),
-        "cplusplus": int(_probe.cplusplus()),
         "machine": platform.machine(),
     }
 

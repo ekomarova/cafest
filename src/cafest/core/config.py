@@ -80,7 +80,11 @@ class MethodCfg:
 
 @dataclass
 class ExperimentConfig:
-    """Complete experiment configuration; load_config() reads it from YAML and validates it."""
+    """Complete experiment configuration; load_config() reads it from YAML and validates it.
+
+    The YAML keys are the fields of this class and of its section classes (SignalCfg, GridCfg, RefineCfg, ModeBCfg,
+    BackendCfg, MethodCfg); an unknown key raises ValueError.
+    """
 
     reps: int = 100
     shift_range_hz: tuple = (0.0, 10000.0)

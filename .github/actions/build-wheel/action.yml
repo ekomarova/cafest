@@ -1,15 +1,5 @@
 name: Build wheel
-description: Build wheel package; nothing is uploaded or stored
-
-inputs:
-  build-args:
-    description: Extra arguments for `uv build --wheel` (for example scikit-build-core settings given with -C)
-    required: false
-    default: ""
-  sync-dev:
-    description: Install the locked dev tools into the project environment first (needed for --no-build-isolation)
-    required: false
-    default: "false"
+description: Build the pure-Python wheel; nothing is uploaded or stored
 
 runs:
   using: composite
@@ -17,13 +7,6 @@ runs:
     - name: Setup environment
       uses: ./.github/actions/setup-env
 
-    - if: inputs.sync-dev == 'true'
-      name: Sync dev dependencies
-      run: uv sync --locked --no-install-project
-      shell: bash
-
     - name: Build wheel
-      run: uv build --wheel $BUILD_ARGS
+      run: uv build --wheel
       shell: bash
-      env:
-        BUILD_ARGS: ${{ inputs.build-args }}

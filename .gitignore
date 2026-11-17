@@ -11,6 +11,7 @@ __pycache__/
 docs/*
 !docs/API.md
 !docs/OVERVIEW.md
+!docs/img/
 
 # local-only: original code and the audit of it
 legacy/

@@ -136,7 +136,14 @@ def block_decim(
     row_block: int | None = None,
     **_: Any,
 ) -> Result:
-    """Peak of the block-decimated CAF; mode A is the lag-0 row, mode B (lags given) searches the lag window."""
+    """Peak of the block-decimated CAF; mode A is the lag-0 row, mode B (lags given) searches the lag window.
+
+    With decimation `d` the FFT of the block sums has L' = fs/(d*df) points, so the grid must satisfy:
+    fs/(d*df) is an integer (not fs/df); fs/(d*df) >= floor(len(s1)/d), i.e. df is not coarser than the decimated
+    resolution; f_min is a multiple of df; the whole band lies inside [-fs/(2d), fs/(2d)] (aliasing after decimation).
+    Otherwise ValueError is raised. The peak is attenuated by sin(pi f d/fs) / (d sin(pi f/fs)) at the frequency f of
+    the tone, so a large `d` suits only small shifts; d = 1 is the exact CAF.
+    """
     mode_b = lags is not None
     caf2d, plan = caf_blockdecim(s1, s2, grid, d, lags if mode_b else (0, 0), mem_budget_mb, row_block, stages)
     freqs = grid.freqs()

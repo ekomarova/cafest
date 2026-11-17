@@ -1,6 +1,6 @@
 [build-system]
-requires = ["scikit-build-core>=0.10", "pybind11>=2.13"]
-build-backend = "scikit_build_core.build"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
 [project]
 name = "cafest"
@@ -17,23 +17,10 @@ dependencies = ["numpy", "scipy", "pyyaml"]
 validation = ["spectrum"]
 
 [dependency-groups]
-dev = ["pytest", "pyperf", "cmake", "ninja", "pybind11", "scikit-build-core"]
+dev = ["pytest", "pyperf"]
 
-[tool.scikit-build]
-wheel.packages = ["src/cafest"]
-cmake.build-type = "Release"
-
-[[tool.scikit-build.overrides]]
-if.platform-system = "^darwin"
-cmake.args = ["--preset=macos-arm64-release"]
-
-[[tool.scikit-build.overrides]]
-if.platform-system = "^linux"
-cmake.args = ["--preset=linux-release"]
-
-[[tool.scikit-build.overrides]]
-if.platform-system = "^win"
-cmake.args = ["--preset=windows-release"]
+[tool.hatch.build.targets.wheel]
+packages = ["src/cafest"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
