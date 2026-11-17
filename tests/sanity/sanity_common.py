@@ -1,10 +1,8 @@
-"""Shared pieces of the sanity suite: method catalogue, signal pairs, tolerances, result recording."""
+"""Shared pieces of the sanity suite: method catalogue, signal pairs, assertions."""
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import expected_values as ex
 import numpy as np
@@ -14,8 +12,6 @@ from cafest import GridSpec
 from cafest.core.signals import SignalSpec, generate
 
 FS = 600e3
-RESULTS = Path(__file__).parent / "results" / "last_run.json"
-_recorded: dict = {}
 
 
 def seed(test: int, *idx: int) -> list[int]:
@@ -23,26 +19,6 @@ def seed(test: int, *idx: int) -> list[int]:
     state:
     `generate` spawns children from a SeedSequence it is given, which advances that object."""
     return [20261022, test, *idx]
-
-
-def record(test: str, key: str, value) -> None:
-    """Keep a measured number for the report (written at the end of the session)."""
-    _recorded.setdefault(test, {})[key] = value
-
-
-def write_results() -> None:
-    RESULTS.parent.mkdir(exist_ok=True)
-
-    def conv(o):
-        if isinstance(o, (np.floating, np.integer)):
-            return o.item()
-        if isinstance(o, np.ndarray):
-            return o.tolist()
-        raise TypeError(type(o))
-
-    old = json.loads(RESULTS.read_text()) if RESULTS.exists() else {}
-    old.update(_recorded)
-    RESULTS.write_text(json.dumps(old, indent=1, default=conv))
 
 
 @dataclass(frozen=True)

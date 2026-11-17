@@ -16,7 +16,7 @@ from functools import cache
 import expected_values as ex
 import numpy as np
 import pytest
-from sanity_common import FS, record
+from sanity_common import FS
 
 import cafest
 from cafest import GridSpec
@@ -94,7 +94,6 @@ def _err8(method_name, variant):
 @pytest.mark.parametrize("m", METHODS_8, ids=_name)
 def test_bias_is_within_the_standard_error_of_the_mean(m):
     e = _err8(m[0], m[1].get("variant"))
-    record("bias", _name(m), {"mean": e.mean(), "std": e.std(ddof=1), "rmse": _rmse(e)})
     # the error has zero mean for a shift uniform over many bins (the bias of the parabola is odd in the offset and
     # averages out): |mean| below SIGMA_LIMIT standard errors of the mean
     assert abs(e.mean()) < ex.mean_bound(e)
@@ -125,8 +124,6 @@ def test_grid_methods_pick_a_maximiser_of_the_same_caf():
             rows[name].append(f_hat - shift)
             misses[name] += not _is_maximiser(a, f_hat, bound)
         misses["czt"] += not _is_maximiser(a, ref.f_hat, bound)
-    record("equivalence", "rmse", {k: _rmse(np.array(v)) for k, v in rows.items()})
-    record("equivalence", "non_maximisers", misses)
     # these methods evaluate the same CAF: each returns a node at which the czt magnitude is the largest up to rounding
     # (a tie of two nodes within rounding may go either way)
     assert all(v == 0 for v in misses.values()), misses
@@ -147,7 +144,6 @@ def test_rmse_against_the_tone_bound(m):
     e = _err8(m[0], m[1].get("variant"))
     crb = _crb(N, 10.0)
     rm = _rmse(e)
-    record("rmse-vs-bound", _name(m), rm / crb)
     # no estimator can beat the tone bound: the RMSE is not below the lower end of the interval of a Gaussian error with
     # standard deviation = bound
     assert rm >= _gaussian_interval(crb, R8)[0]
@@ -174,7 +170,6 @@ def test_rmse_follows_the_bound_with_snr_and_with_length(axis, values):
         assert lo <= hier[-1] <= hi, (axis, v, hier[-1], lo, hi)
         lo, hi = _quantised_interval(crb, G1.df, r)
         assert lo <= czt[-1] <= hi, (axis, v, czt[-1], lo, hi)
-    record("trends", axis, {"values": values, "hierarchical": hier, "czt": czt})
 
 
 def test_zero_padded_fft_rmse_is_the_bound_plus_rounding_to_the_grid():
@@ -182,7 +177,6 @@ def test_zero_padded_fft_rmse_is_the_bound_plus_rounding_to_the_grid():
     rm = _rmse(_errors("fft-zeropad", data))
     sigma = _crb(N, 20.0)
     lo, hi = _quantised_interval(sigma, G1.df, R8)
-    record("quantisation-plus-bound", "fft-zeropad", {"rmse": rm, "expected": float(np.sqrt(sigma**2 + G1.df**2 / 12))})
     # e = n - r with r uniform on (-df/2, df/2): variance bound^2 + df^2 / 12
     assert lo <= rm <= hi
 
@@ -205,8 +199,6 @@ def test_interpolators_rank_as_their_closed_form_bias_predicts():
     bin_hz, crb = FS / N, _crb(N, 10.0)
     # predicted RMSE: bound noise plus the closed-form bias of the formula for an offset uniform over a bin
     pred = {i: float(np.sqrt(crb**2 + (bin_hz * _bias_rms_bins(N, i)) ** 2)) for i in ids}
-    record("three-bin-vs-parabola", "rmse", res)
-    record("three-bin-vs-parabola", "predicted", pred)
     se = ex.rmse_rel_se(crb**2, 3 * crb**4, R8)
     # whenever the predicted gap exceeds the sampling error of both RMSEs, the measured order is the predicted one
     for a in ids:
@@ -219,17 +211,6 @@ def test_both_channels_noisy_against_the_deterministic_bound_and_the_cross_term_
     data = _realisations(R8, N, 10.0, "both", 4)
     rm = _rmse(_errors("hierarchical", data, step_hz=ex.REFINE_STEP_HZ))
     det, cross_term = crlb.det_std_hz(FS, N, 10.0, 10.0), crlb.cross_term_form_std_hz(FS, N, 10.0, 10.0)
-    record(
-        "both-noisy",
-        "hierarchical",
-        {
-            "rmse": rm,
-            "crb_det": det,
-            "cross_term_form": cross_term,
-            "ratio_det": rm / det,
-            "ratio_cross_term": rm / cross_term,
-        },
-    )
     # true bound for a deterministic unknown signal (SNR_det = 1/(1/SNR1 + 1/SNR2)); the 'cross-term form' (SNR of the
     # product of the two noisy signals) is the benchmark of the CAF-peak estimator, not a bound: the RMSE sits in the
     # interval of Gaussian noise of that standard deviation plus rounding to the fine grid
@@ -252,7 +233,6 @@ def test_quantisation_floor(method):
         p = generate(SignalSpec(n=n, shift=shift), [20261022, 9, 1, i])
         errs.append(cafest.estimate(method, p.ref, p.rx, g).f_hat - shift)
     rm = _rmse(np.array(errs))
-    record("quantisation-floor", method, {"rmse": rm, "expected": df / np.sqrt(12)})
     # uniform error over one step: RMSE = step / sqrt(12), within the sampling error of r uniform errors
     lo, hi = _quantised_interval(0.0, df, r)
     assert lo <= rm <= hi
@@ -274,7 +254,6 @@ def test_outlier_fraction_follows_the_rice_rayleigh_model():
             errs.append(cafest.estimate("czt", p.ref, p.rx, g).f_hat - shift)
         frac.append(float(np.mean(np.abs(errs) > bin_hz)))
         model.append(ex.outlier_probability(float(snr), n, n_bins))
-    record("snr-threshold", "outlier_fraction", {"snr_db": snrs, "fraction": frac, "model": model})
     # an outlier is a peak more than one bin from the tone: the observed fraction is a binomial count of r runs with the
     # model probability (one run of granularity added for the counting)
     for s, f, p in zip(snrs, frac, model):

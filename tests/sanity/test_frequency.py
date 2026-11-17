@@ -17,7 +17,6 @@ from sanity_common import (
     assert_node,
     lag_product,
     pair,
-    record,
     run,
     seed,
     snr_for,
@@ -63,7 +62,6 @@ def _est_curve(m, tag):
         s1, s2 = pair("msk", N4, shift=f0, snr_db=snr_for(m), sd=seed(4, i))
         out.append(run(m, s1, s2, G4, **({"k": 1} if m.id == "fft-unpadded" else {})).f_hat)
     f = np.array(out)
-    record(f"bias-curve-{tag}", m.id, {"delta": DELTAS, "err_bins": (f - np.array(_shifts())) / BIN4})
     return f
 
 
@@ -110,7 +108,6 @@ def test_three_bin_curves_equal_independent_closed_form(m):
     if m.id == "three-bin-logparabola":
         # neighbours of an exact tone are rounding noise; the formula only guarantees |offset| < 0.5 bin
         assert np.isfinite(err_pkg[~off][0]) and abs(err_pkg[~off][0]) < 0.5
-    record("interpolation-max-error-bins", m.id, float(np.max(np.abs(err_pkg))))
     if m.id == "parabolic-interp":
         # parabola on |A| of a rectangular-window spectrum is biased (nonzero error) yet better than the nearest bin,
         # whose worst error on this delta set is max |delta|
