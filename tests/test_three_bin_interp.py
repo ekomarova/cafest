@@ -9,8 +9,8 @@ import pytest
 
 import cafest
 from cafest import GridSpec
-from cafest.core.signals import SignalSpec, generate
 from cafest.methods.three_bin_interp import candan_offset, jacobsen_offset, logparabola_offset
+from cafest.signals import SignalSpec, generate
 
 FS = 600e3
 

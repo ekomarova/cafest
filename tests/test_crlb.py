@@ -5,8 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from cafest.core import crlb
-from cafest.core.signals import SignalSpec, generate
+from cafest import crlb
+from cafest.signals import SignalSpec, generate
 from reference import crlb_numeric
 
 FS = 600e3

@@ -12,7 +12,7 @@ import scipy.fft
 
 import cafest
 from cafest import GridSpec
-from cafest.core.signals import SignalSpec, generate
+from cafest.signals import SignalSpec, generate
 
 FS = 600e3
 workers = int(sys.argv[1]) if len(sys.argv) > 1 else 1

@@ -8,7 +8,7 @@ import scipy.fft
 
 import cafest
 from cafest.core.grid import GridSpec, coarse_freqs
-from cafest.core.signals import SignalSpec, generate
+from cafest.signals import SignalSpec, generate
 from reference.direct import caf_direct, dft_direct, idft_direct
 
 RNG = np.random.default_rng(np.random.SeedSequence(2))

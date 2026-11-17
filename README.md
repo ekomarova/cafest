@@ -9,7 +9,7 @@ Test bench and reference implementations of 12 estimators of the frequency shift
 ```python
 import cafest
 from cafest import GridSpec
-from cafest.core.signals import SignalSpec, generate
+from cafest.signals import SignalSpec, generate
 
 pair = generate(SignalSpec(shift=2345.6, snr_db=10.0), seed=1)   # test signals: pair.ref, pair.rx
 grid = GridSpec(fs=600e3, f_min=0.0, f_max=10e3, df=1.0)          # frequencies to search, Hz

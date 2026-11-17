@@ -10,8 +10,8 @@ import time
 
 import numpy as np
 
-from cafest.core.signals import SignalSpec, generate
 from cafest.methods import filterbank_overlap_save as fb_overlap_save
+from cafest.signals import SignalSpec, generate
 
 FS, DEV_SEED = 600e3, 777
 

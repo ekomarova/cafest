@@ -1,1 +1,1 @@
-"""Core of the package: public API, grids, signals and bounds."""
+"""Core of the package: public API, frequency grids and peak search."""

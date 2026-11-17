@@ -19,8 +19,7 @@ from sanity_common import (
 )
 
 import cafest
-from cafest import GridSpec
-from cafest.core import crlb
+from cafest import GridSpec, crlb
 from reference.direct import caf_direct
 
 # Rectangular window: main-lobe width and first-sidelobe level of a zero-padded spectrum.

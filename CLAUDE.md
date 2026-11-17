@@ -7,7 +7,9 @@
 ## Project layout
 
 ```
-src/cafest/core/      public API (api.py), grid, peak search, signals, CRLB
+src/cafest/core/      public API (api.py), frequency grid, peak search
+src/cafest/signals.py test signal generator (MSK, PSK, QAM with noise)
+src/cafest/crlb.py    Cramér–Rao bounds for the frequency of a tone
 src/cafest/methods/   one module per method or group (flat; registry names are in docs/API.md)
 reference/            slow reference implementations written straight from the definitions; used by tests
 tests/                pytest suite; tests/sanity/ = fast acceptance tests with known answers (marker `sanity`)

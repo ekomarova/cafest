@@ -53,5 +53,5 @@ Errors: an unknown method raises `KeyError`; wrong shapes, lags outside `[-(M-1)
 
 Details are in the docstrings (`help(...)`).
 
-- `cafest.core.signals`: `SignalSpec`, `generate(spec, seed)`: test signal pairs with noise at a given SNR.
-- `cafest.core.crlb`: Cramér–Rao bounds for the frequency of a tone.
+- `cafest.signals`: `SignalSpec`, `generate(spec, seed)`: test signal pairs with noise at a given SNR.
+- `cafest.crlb`: Cramér–Rao bounds for the frequency of a tone.

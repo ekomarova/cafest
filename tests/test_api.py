@@ -9,7 +9,7 @@ import pytest
 
 import cafest
 from cafest import GridSpec
-from cafest.core.signals import SignalSpec, generate
+from cafest.signals import SignalSpec, generate
 
 ROOT = Path(__file__).resolve().parents[1]
 

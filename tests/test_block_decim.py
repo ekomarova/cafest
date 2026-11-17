@@ -8,8 +8,8 @@ import pytest
 
 import cafest
 from cafest import GridSpec
-from cafest.core.signals import SignalSpec, generate
 from cafest.methods import block_decim
+from cafest.signals import SignalSpec, generate
 from reference.block_decim_ref import caf_decimated_ref
 from reference.direct import caf_direct
 

@@ -8,7 +8,7 @@ import pytest
 
 import cafest
 from cafest import GridSpec
-from cafest.core.signals import SignalSpec, generate
+from cafest.signals import SignalSpec, generate
 from reference.direct import caf_direct
 
 FS = 600e3

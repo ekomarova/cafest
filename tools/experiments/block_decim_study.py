@@ -13,10 +13,9 @@ import sys
 import numpy as np
 
 import cafest
-from cafest import GridSpec
-from cafest.core import crlb
-from cafest.core.signals import SignalSpec, generate
+from cafest import GridSpec, crlb
 from cafest.methods.parabolic_interp import parabolic_offset
+from cafest.signals import SignalSpec, generate
 
 FS, N, SNR = 600e3, 10000, 10.0
 DS = (1, 2, 4, 8, 16, 32, 64)

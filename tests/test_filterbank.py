@@ -11,10 +11,10 @@ import scipy.signal
 
 import cafest
 from cafest import GridSpec
-from cafest.core.signals import SignalSpec, generate
 from cafest.methods import common
 from cafest.methods import filterbank_overlap_save as fb_overlap_save
 from cafest.methods import filterbank_scipy as fb_scipy
+from cafest.signals import SignalSpec, generate
 from reference.direct import caf_direct
 from reference.filterbank_ref import bank_ref, caf_bank_ref, linear_conv_direct, overlap_save_ref
 

@@ -1,4 +1,4 @@
-"""Numerical Fisher matrix and Cramer-Rao bounds, used by the tests to check the closed forms in cafest.core.crlb.
+"""Numerical Fisher matrix and Cramer-Rao bounds, used by the tests to check the closed forms in cafest.crlb.
 
 Fisher information of a complex Gaussian with known covariance:
     J_ij = (2 / sigma^2) Re{ (d mu / d theta_i)^H (d mu / d theta_j) }   (summed over samples and channels).
