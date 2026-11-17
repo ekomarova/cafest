@@ -1,18 +1,6 @@
 # cafest API
 
-## Quick start
-
-```python
-import cafest
-from cafest import GridSpec
-from cafest.core.signals import SignalSpec, generate
-
-pair = generate(SignalSpec(shift=2345.6, snr_db=10.0), seed=1)   # test signals: pair.ref, pair.rx
-grid = GridSpec(fs=600e3, f_min=0.0, f_max=10e3, df=1.0)          # frequencies to search, Hz
-
-print(cafest.estimate("czt", pair.ref, pair.rx, grid).f_hat)           # 2346.0 (grid step 1 Hz)
-print(cafest.estimate("hierarchical", pair.ref, pair.rx, grid).f_hat)  # about 2345.5 (refined)
-```
+A runnable example is in the [README](../README.md).
 
 ## `cafest.estimate`
 

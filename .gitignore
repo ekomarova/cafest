@@ -22,7 +22,5 @@ reference/legacy_gpu_emul.py
 tests/golden/
 tools/legacy/
 
-# sanity run output
-tests/sanity/results/
+# sanity notes (local)
 tests/sanity/EXPECTATIONS.md
-tests/sanity/snapshots/

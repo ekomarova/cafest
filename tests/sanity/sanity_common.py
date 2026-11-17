@@ -1,135 +1,142 @@
-"""Shared pieces of the sanity suite: method catalogue, signal pairs, tolerances, result recording."""
+"""Shared pieces of the sanity suite: method catalogue, signal pairs, assertions."""
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
-from pathlib import Path
 
+import expected_values as ex
 import numpy as np
 
 import cafest
 from cafest import GridSpec
 from cafest.core.signals import SignalSpec, generate
 
-FS = 600e3
-RESULTS = Path(__file__).parent / "results" / "last_run.json"
-_recorded: dict = {}
+SAMPLE_RATE_HZ = 600e3
+
+# Frequency grids shared by the tests: the band is 0 .. 10 kHz (SIGNED: -10 .. 10 kHz), the number is the step.
+GRID_1HZ = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 1.0)
+GRID_10HZ = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 10.0)
+GRID_100HZ = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 100.0)
+GRID_250HZ = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 250.0)
+SIGNED_GRID_10HZ = GridSpec(SAMPLE_RATE_HZ, -10e3, 10e3, 10.0)
+BASE_SEED = 20261022  # any number; keeps these data apart from the data of other tests
 
 
-def seed(test: int, *idx: int) -> list[int]:
-    """Entropy list for SeedSequence. A list (not a SeedSequence object) so every `generate` call starts from a fresh
-    state:
-    `generate` spawns children from a SeedSequence it is given, which advances that object."""
-    return [20261022, test, *idx]
+def fixed_seed(test_id: int, *case_ids: int) -> list[int]:
+    """Fixed entropy for `generate`, different for every test and case, so the data are reproducible.
 
-
-def record(test: str, key: str, value) -> None:
-    """Keep a measured number for the report (written at the end of the session)."""
-    _recorded.setdefault(test, {})[key] = value
-
-
-def write_results() -> None:
-    RESULTS.parent.mkdir(exist_ok=True)
-
-    def conv(o):
-        if isinstance(o, (np.floating, np.integer)):
-            return o.item()
-        if isinstance(o, np.ndarray):
-            return o.tolist()
-        raise TypeError(type(o))
-
-    old = json.loads(RESULTS.read_text()) if RESULTS.exists() else {}
-    old.update(_recorded)
-    RESULTS.write_text(json.dumps(old, indent=1, default=conv))
+    A list, not a SeedSequence object: `generate` advances an object it is given.
+    """
+    return [BASE_SEED, test_id, *case_ids]
 
 
 @dataclass(frozen=True)
-class M:
+class MethodConfig:
     """One method configuration: id for test names, registry name, parameters, family."""
 
     id: str
     name: str
-    family: str  # grid | unpadded | parab_grid | hier | spec
+    family: str  # grid | unpadded | parabola_on_grid | hierarchical | pseudo_spectrum
     params: dict = field(default_factory=dict, hash=False, compare=False)
 
     def __repr__(self) -> str:
         return self.id
 
 
-# Matrix order for the pseudo-spectrum methods in the noiseless tests: for one tone any order above 2 is enough; the
-# frozen
-# fractions of N used in the benchmark would only make these tests slow.
-SPEC_ORDER = (
-    16  # matrix order of capon-burg / capon-sample / music in the noiseless tests (the frozen fractions only cost time)
+# Matrix order of capon-burg / capon-sample / music: any order above 2 suffices for one tone.
+PSEUDO_SPECTRUM_ORDER = 16
+
+GRID_METHODS = [
+    MethodConfig("fft-zeropad", "fft-zeropad", "grid"),
+    MethodConfig("czt", "czt", "grid"),
+    MethodConfig("filterbank-overlap-save", "filterbank-overlap-save", "grid"),
+    MethodConfig("filterbank-scipy", "filterbank-scipy", "grid"),
+    MethodConfig("block-decim-d1", "block-decim", "grid", {"d": 1}),
+    MethodConfig("block-decim-d8", "block-decim", "grid", {"d": 8}),
+]
+UNPADDED_METHODS = [
+    MethodConfig("fft-unpadded", "fft-unpadded", "unpadded"),
+    MethodConfig("parabolic-interp", "parabolic-interp", "unpadded"),
+    MethodConfig("three-bin-jacobsen", "three-bin-interp", "unpadded", {"variant": "jacobsen"}),
+    MethodConfig("three-bin-candan", "three-bin-interp", "unpadded", {"variant": "candan"}),
+    MethodConfig("three-bin-logparabola", "three-bin-interp", "unpadded", {"variant": "logparabola"}),
+]
+PARABOLA_ON_GRID_METHODS = [
+    MethodConfig("parabolic-interp-fft-zeropad", "parabolic-interp", "parabola_on_grid", {"base": "fft-zeropad"}),
+    MethodConfig("parabolic-interp-czt", "parabolic-interp", "parabola_on_grid", {"base": "czt"}),
+]
+# Fine step and window are passed explicitly so the expectations use the same numbers. Test signals hold one tone,
+# so music gets nsig = 1.
+REFINE_PARAMS = {"step_hz": ex.REFINE_STEP_HZ, "halfwidth_hz": ex.REFINE_HALFWIDTH_HZ}
+HIERARCHICAL_METHODS = [MethodConfig("hierarchical", "hierarchical", "hierarchical", dict(REFINE_PARAMS))]
+PSEUDO_SPECTRUM_METHODS = [
+    MethodConfig("capon-burg", "capon-burg", "pseudo_spectrum", {"order": PSEUDO_SPECTRUM_ORDER, **REFINE_PARAMS}),
+    MethodConfig("capon-sample", "capon-sample", "pseudo_spectrum", {"order": PSEUDO_SPECTRUM_ORDER, **REFINE_PARAMS}),
+    MethodConfig("music", "music", "pseudo_spectrum", {"order": PSEUDO_SPECTRUM_ORDER, "nsig": 1, **REFINE_PARAMS}),
+]
+ALL_METHODS = (
+    GRID_METHODS + UNPADDED_METHODS + PARABOLA_ON_GRID_METHODS + HIERARCHICAL_METHODS + PSEUDO_SPECTRUM_METHODS
 )
-
-GRID = [
-    M("fft-zeropad", "fft-zeropad", "grid"),
-    M("czt", "czt", "grid"),
-    M("filterbank-overlap-save", "filterbank-overlap-save", "grid"),
-    M("filterbank-scipy", "filterbank-scipy", "grid"),
-    M("block-decim-d1", "block-decim", "grid", {"d": 1}),
-    M("block-decim-d8", "block-decim", "grid", {"d": 8}),
-]
-UNPADDED = [
-    M("fft-unpadded", "fft-unpadded", "unpadded"),
-    M("parabolic-interp", "parabolic-interp", "unpadded"),
-    M("three-bin-jacobsen", "three-bin-interp", "unpadded", {"variant": "jacobsen"}),
-    M("three-bin-candan", "three-bin-interp", "unpadded", {"variant": "candan"}),
-    M("three-bin-logparabola", "three-bin-interp", "unpadded", {"variant": "logparabola"}),
-]
-PARAB_GRID = [
-    M("parabolic-interp-fft-zeropad", "parabolic-interp", "parab_grid", {"base": "fft-zeropad"}),
-    M("parabolic-interp-czt", "parabolic-interp", "parab_grid", {"base": "czt"}),
-]
-HIER = [M("hierarchical", "hierarchical", "hier")]
-SPEC = [
-    M("capon-burg", "capon-burg", "spec", {"order": SPEC_ORDER}),
-    M("capon-sample", "capon-sample", "spec", {"order": SPEC_ORDER}),
-    M("music", "music", "spec", {"order": SPEC_ORDER}),
-]
-ALL = GRID + UNPADDED + PARAB_GRID + HIER + SPEC
-# 100 dB stands for 'no noise': the Burg form divides by the prediction-error power (a noise-free tone gives a division
-# by zero).
-# At 100 dB the tone bound is 4.5e-5 Hz (N = 3000), far below every tolerance used here.
-SPEC_SNR_DB = 100.0  # "noiseless" for the pseudo-spectrum methods (the Burg form divides by the prediction-error power)
+# 100 dB stands for "no noise": the Burg form divides by the prediction-error power, which is zero for a pure tone.
+PSEUDO_SPECTRUM_NOISELESS_SNR_DB = 100.0
 
 
-def snr_for(m: M, snr_db=None):
-    return SPEC_SNR_DB if (m.family == "spec" and snr_db is None) else snr_db
+def snr_for(method: MethodConfig, snr_db=None):
+    return PSEUDO_SPECTRUM_NOISELESS_SNR_DB if (method.family == "pseudo_spectrum" and snr_db is None) else snr_db
 
 
-def pair(modulation="msk", n=3000, delay=0.0, shift=0.0, phi=0.0, snr_db=None, sd=None, fs=FS, ext=0):
-    """(s1, s2): s1 undelayed reference of n samples, s2 the same symbols delayed by `delay` samples and shifted by
-    `shift` Hz.
+def pair(modulation="msk", n=3000, delay=0.0, shift=0.0, phi=0.0, snr_db=None, seed=None, fs=SAMPLE_RATE_HZ, ext=0):
+    """(s1, s2): a reference and the same symbols delayed by `delay` samples and shifted by `shift` Hz.
 
-    ext > 0: s2 has n + 2*ext samples and starts ext samples earlier than s1, so every lag in 0 .. 2*ext sees the whole
-    reference (no loss of overlap); the true lag is then delay + ext. Without it the plain CAF sum favours small |lag|
-    because a lag with a longer overlap adds terms (MSK samples are correlated over many samples).
+    With ext > 0, s2 has ext extra samples on both sides, so the whole reference overlaps at every lag in 0 .. 2*ext
+    and the true lag is delay + ext. Without it the plain CAF sum favours small |lag|.
     """
-    sd = seed(0) if sd is None else sd
-    a = generate(SignalSpec(modulation=modulation, fs=fs, n=n, delay=0.0), sd)
+    seed = fixed_seed(0) if seed is None else seed
+    a = generate(SignalSpec(modulation=modulation, fs=fs, n=n, delay=0.0), seed)
     b = generate(
         SignalSpec(modulation=modulation, fs=fs, n=n + 2 * ext, delay=delay + ext, shift=shift, phi=phi, snr_db=snr_db),
-        sd,
+        seed,
     )
     return a.ref, b.rx
 
 
-def run(m: M, s1, s2, grid: GridSpec, **kw):
-    return cafest.estimate(m.name, s1, s2, grid, **{**m.params, **kw})
+def run(method: MethodConfig, s1, s2, grid: GridSpec, **kw):
+    return cafest.estimate(method.name, s1, s2, grid, **{**method.params, **kw})
 
 
-def tol_hz(m: M, bin_hz: float) -> float:
-    """Tolerance of f_hat for a tone exactly on a node of the method's own grid.
+def lag_product(s1, s2, lag: int = 0):
+    """The product x[k] = s2[k + lag] conj(s1[k]) that the CAF sums at this lag."""
+    lag = int(lag)
+    return s2[lag : lag + s1.size] * np.conj(s1)
 
-    1e-6 Hz: grid nodes f_min + k df are exact to ~1e-9 Hz, and the interpolation offsets of an exact-node tone are
-    ~1e-13 bin.
-    Pseudo-spectrum methods: 0.02 Hz = half of the 0.01 Hz fine step (0.005) plus 0.015 for the peak shape at 100 dB.
-    The log-parabola on an exact node sees rounding noise in the neighbouring bins (ln of ~1e-13), so it gets 0.1 bin:
-    the denominator is about 2 (ln N - ln 1e-13) ~ 76 and the numerator at most ~5, i.e. an offset below ~0.07 bin.
+
+def node_bound_hz(method: MethodConfig, n: int, bin_hz: float, f_max: float) -> float:
+    """How far f_hat may be from a tone that sits exactly on a node of the method's own grid.
+
+    Rounding only (expected_values.node_tol_hz); hierarchical adds half a fine step. The log-parabola is undefined
+    there (its neighbours are rounding noise) and only guarantees |offset| < 0.5 bin.
     """
-    if m.family == "spec":
-        return 0.02
-    return 0.1 * bin_hz if m.id == "three-bin-logparabola" else 1e-6
+    if method.id == "three-bin-logparabola":
+        return 0.5 * bin_hz
+    base = ex.node_tol_hz(n, bin_hz, f_max)
+    return base + (ex.REFINE_STEP_HZ / 2 if method.family == "hierarchical" else 0.0)
+
+
+def assert_node(
+    method: MethodConfig, r, s1, s2, truth: float, f_max: float, lag: int = 0, fs: float = SAMPLE_RATE_HZ
+) -> None:
+    """f_hat is the tone `truth` that lies exactly on a node of the method's grid.
+
+    Pseudo-spectrum methods have no such node: their peak must be within one fine node of the peak of an independent
+    pseudo-spectrum, and no further from the truth than that peak plus one node.
+    """
+    n, bin_hz = s1.size, fs / s1.size
+    if method.family == "pseudo_spectrum":
+        x = lag_product(s1, s2, lag)
+        f_ind = ex.pseudo_spectrum_peak(method.name, x, PSEUDO_SPECTRUM_ORDER, ex.fine_nodes(r.diagnostics), fs)
+        slack = ex.REFINE_STEP_HZ + ex.EPS * f_max
+        assert abs(r.f_hat - f_ind) <= slack, (r.f_hat, f_ind)
+        assert abs(r.f_hat - truth) <= abs(f_ind - truth) + slack, (r.f_hat, f_ind, truth)
+        return
+    assert np.isfinite(r.f_hat)
+    assert abs(r.f_hat - truth) <= node_bound_hz(method, n, bin_hz, f_max), (method.id, r.f_hat, truth)

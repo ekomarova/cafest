@@ -26,7 +26,6 @@ The true shift is 2345.6 Hz. All methods share the call `cafest.estimate(...)`, 
 
 - Researchers and students in passive radar, GNSS and sonar who need to choose or compare CAF-based frequency-shift estimators.
 - Authors of a new method: put it behind the same call and compare it with the others.
-- Teaching: the slow reference implementations are written straight from the definitions.
 
 ## What it does and does not do
 
@@ -57,13 +56,6 @@ Starting points; the biases and failure cases are in "Known limitations" of [doc
 | all lags at once | `block-decim` (block sums; `d = 1` is exact, a larger `d` is approximate and suits small shifts) |
 | high-resolution spectral estimates | `capon-sample`, `music`: expensive, mostly for comparison |
 
-## What else is included
-
-- A test signal generator (MSK, BPSK, QPSK, 16-QAM) with noise at a given SNR and reproducible seeds.
-- Cramér–Rao bounds for the frequency of a tone, with a numeric Fisher matrix.
-- YAML-driven experiment configuration.
-- Slow reference implementations written straight from the definitions, used by the tests.
-
 ## Status and limitations
 
 Early version (0.1.0, alpha). The comparison of the methods in accuracy and speed is not published yet.
@@ -82,7 +74,7 @@ uv run pytest
 
 - [docs/OVERVIEW.md](docs/OVERVIEW.md): how the package works, where each method comes from, how test data is generated, known limitations, references, related software.
 - [docs/API.md](docs/API.md): full description of `estimate`, `Result` and the method parameters.
-- [tests/sanity/README.md](tests/sanity/README.md): quick acceptance tests with known answers (`pytest -m sanity`), what they check and how to read them.
+- [tests/sanity/](tests/sanity/): quick acceptance tests with known answers (`pytest -m sanity`); each test file starts with a docstring that says what it checks.
 
 ## References and credits
 
