@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+import scipy.fft
 
 import cafest
-from cafest.core import backend
 from cafest.core.grid import GridSpec, coarse_freqs
 from cafest.core.signals import SignalSpec, generate
 from reference.direct import caf_direct, dft_direct, idft_direct
@@ -21,28 +21,28 @@ def _rand(n):
 @pytest.mark.parametrize("n", [1, 2, 3, 5, 8, 17, 64, 100])
 def test_fft_matches_direct_dft(n):
     x = _rand(n)
-    np.testing.assert_allclose(backend.fft(x), dft_direct(x), rtol=1e-12, atol=1e-12 * n)
-    np.testing.assert_allclose(backend.ifft(x), idft_direct(x), rtol=1e-12, atol=1e-12)
+    np.testing.assert_allclose(scipy.fft.fft(x), dft_direct(x), rtol=1e-12, atol=1e-12 * n)
+    np.testing.assert_allclose(scipy.fft.ifft(x), idft_direct(x), rtol=1e-12, atol=1e-12)
 
 
 def test_normalisation():
     n = 32
     x = _rand(n)
-    assert abs(backend.fft(np.ones(n))[0] - n) < 1e-12  # forward unnormalised
-    np.testing.assert_allclose(backend.ifft(backend.fft(x)), x, atol=1e-13)  # ifft carries 1/N
-    spec = backend.fft(x)
+    assert abs(scipy.fft.fft(np.ones(n))[0] - n) < 1e-12  # forward unnormalised
+    np.testing.assert_allclose(scipy.fft.ifft(scipy.fft.fft(x)), x, atol=1e-13)  # ifft carries 1/N
+    spec = scipy.fft.fft(x)
     assert abs(np.sum(np.abs(x) ** 2) - np.sum(np.abs(spec) ** 2) / n) < 1e-10  # Parseval
 
 
 def test_zero_padding_is_trailing_zeros():
     x = _rand(10)
-    np.testing.assert_allclose(backend.fft(x, n=40), dft_direct(np.r_[x, np.zeros(30)]), atol=1e-11)
+    np.testing.assert_allclose(scipy.fft.fft(x, n=40), dft_direct(np.r_[x, np.zeros(30)]), atol=1e-11)
 
 
 def test_batched_fft_along_axis():
     x = _rand(6 * 16).reshape(6, 16)
-    np.testing.assert_allclose(backend.fft(x, axis=1), np.stack([dft_direct(r) for r in x]), atol=1e-11)
-    np.testing.assert_allclose(backend.fft(x, axis=0), np.stack([dft_direct(c) for c in x.T]).T, atol=1e-11)
+    np.testing.assert_allclose(scipy.fft.fft(x, axis=1), np.stack([dft_direct(r) for r in x]), atol=1e-11)
+    np.testing.assert_allclose(scipy.fft.fft(x, axis=0), np.stack([dft_direct(c) for c in x.T]).T, atol=1e-11)
 
 
 def test_frequency_axis():
@@ -51,9 +51,9 @@ def test_frequency_axis():
     np.testing.assert_allclose(f, np.fft.fftfreq(n, 1 / fs))
     k0 = 3
     tone = np.exp(2j * np.pi * (k0 * fs / n) * np.arange(n) / fs)
-    assert f[np.argmax(np.abs(backend.fft(tone)))] == pytest.approx(k0 * fs / n)
+    assert f[np.argmax(np.abs(scipy.fft.fft(tone)))] == pytest.approx(k0 * fs / n)
     tone = np.exp(-2j * np.pi * (k0 * fs / n) * np.arange(n) / fs)
-    assert f[np.argmax(np.abs(backend.fft(tone)))] == pytest.approx(-k0 * fs / n)
+    assert f[np.argmax(np.abs(scipy.fft.fft(tone)))] == pytest.approx(-k0 * fs / n)
 
 
 def test_grid():

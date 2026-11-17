@@ -1,7 +1,7 @@
 """filterbank-overlap-save: CAF through a filter bank and sectioned (overlap-save) convolution.
 
-Logic is own (bank, sections, spectrum products); every FFT goes through the backend. Section length is
-nfft = fast_len(L + M - 1) with L = c*M (c is a parameter, scanned on a dev set); the block advance is nfft - M + 1.
+Logic is own (bank, sections, spectrum products). Section length is nfft = next_fast_len(L + M - 1) with L = c*M
+(c is a parameter, scanned on a dev set); the block advance is nfft - M + 1.
 The first M-1 outputs of each circular convolution are wrapped around and discarded (standard overlap-save).
 """
 
@@ -11,8 +11,8 @@ from contextlib import AbstractContextManager
 from typing import Any
 
 import numpy as np
+import scipy.fft
 
-from ..core import backend
 from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
@@ -37,38 +37,38 @@ def caf_filterbank_os(
     m, nx = ref.shape[0], rx.shape[0]
     lo, hi = common.check_lags(lags, m, nx)
     if nfft is None:
-        nfft = backend.fast_len(int(c * m) + m - 1)
+        nfft = scipy.fft.next_fast_len(int(c * m) + m - 1, real=False)
     elif nfft < m:
         raise ValueError("nfft must be >= len(ref)")
     step = nfft - m + 1
     o0, o1 = common.out_index(lo, m), common.out_index(hi, m)
     blocks = range(o0 // step, o1 // step + 1)
     nf = freqs.shape[0]
-    out = np.empty((hi - lo + 1, nf), dtype=backend.DTYPE)
+    out = np.empty((hi - lo + 1, nf), dtype=np.complex128)
     fc = min(common.filters_per_chunk(nfft, mem_budget_mb), nf)
-    workspace = np.empty((fc, nfft), dtype=backend.DTYPE)  # reused for every chunk
+    workspace = np.empty((fc, nfft), dtype=np.complex128)  # reused for every chunk
 
     def tick(name: str) -> AbstractContextManager[Any]:
         return common.stage(stages, name)
 
     with tick("pre"):
-        xp = np.zeros((blocks.stop) * step + nfft, dtype=backend.DTYPE)
+        xp = np.zeros((blocks.stop) * step + nfft, dtype=np.complex128)
         xp[m - 1 : m - 1 + nx] = rx
         sections = np.stack([xp[b * step : b * step + nfft] for b in blocks])
     with tick("fft"):
-        xf = backend.fft(sections, axis=1)
+        xf = scipy.fft.fft(sections, axis=1)
     vs = common.valid_slice(nfft, m)
     for c0 in range(0, nf, fc):
         fch = freqs[c0 : c0 + fc]
         with tick("pre"):
             h = common.bank(ref, fch, fs, nfft, out=workspace)
         with tick("fft"):
-            hf = backend.fft(h, axis=1)
+            hf = scipy.fft.fft(h, axis=1)
         for bi, b in enumerate(blocks):
             with tick("mid"):
                 y = hf * xf[bi][None, :]
             with tick("fft"):
-                z = backend.ifft(y, axis=1)
+                z = scipy.fft.ifft(y, axis=1)
             with tick("post"):
                 valid = z[:, vs]  # outputs b*step + (0 .. step-1)
                 g0 = b * step

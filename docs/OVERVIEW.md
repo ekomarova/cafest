@@ -8,7 +8,7 @@ Given a reference `ref` and a received signal `rx`, `cafest` evaluates the CAF a
 
 ## Methods and their sources
 
-The heavy numerical steps (FFT, CZT, convolution, SVD, matrix products) call SciPy or NumPy, always through `core/backend.py`. The peak search is shared (`core/peak.py`).
+The heavy numerical steps (FFT, CZT, convolution, SVD, matrix products) call SciPy or NumPy directly. The peak search is shared (`core/peak.py`).
 
 | method | origin | implemented here |
 |---|---|---|

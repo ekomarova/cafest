@@ -1,10 +1,10 @@
-"""fft-zeropad: FFT of the product with zero padding to a bin spacing df (library FFT through the backend)."""
+"""fft-zeropad: FFT of the product with zero padding to a bin spacing df."""
 
 from __future__ import annotations
 
 import numpy as np
+import scipy.fft
 
-from ..core import backend
 from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
@@ -33,14 +33,14 @@ def fft_zeropad(
     if lags is not None:
         lo, hi = lags
         idx = grid.bin_indices()
-        caf = np.empty((hi - lo + 1, idx.shape[0]), dtype=backend.DTYPE)
+        caf = np.empty((hi - lo + 1, idx.shape[0]), dtype=np.complex128)
         step = common.lags_per_chunk(nfft, mem_budget_mb)
         for c0 in range(lo, hi + 1, step):
             c1 = min(hi, c0 + step - 1)
             with stages("pre"):
                 p = common.lag_products(ref, rx, (c0, c1))
             with stages("fft"):
-                spec = backend.fft(p, n=nfft, axis=1)
+                spec = scipy.fft.fft(p, n=nfft, axis=1)
             with stages("post"):
                 caf[c0 - lo : c1 - lo + 1] = spec[:, idx]
         with stages("post"):
@@ -49,7 +49,7 @@ def fft_zeropad(
     with stages("pre"):
         p = rx * np.conj(ref)  # A(f) = sum_k rx[k] conj(ref[k]) exp(-j 2 pi f k / fs)
     with stages("fft"):
-        spec = backend.fft(p, n=nfft)
+        spec = scipy.fft.fft(p, n=nfft)
     with stages("post"):
         caf = spec[grid.bin_indices()]
         k = argmax_abs(caf)

@@ -7,8 +7,7 @@
 ## Project layout
 
 ```
-src/cafest/core/      public API (api.py), config, grid, peak search, signals, CRLB, backend.py
-                      (the only place that calls NumPy/SciPy FFT and linear algebra)
+src/cafest/core/      public API (api.py), config, grid, peak search, signals, CRLB
 src/cafest/methods/   one module per method or group (flat; registry names are in docs/API.md)
 reference/            slow reference implementations written straight from the definitions; used by tests
 tests/                pytest suite; tests/sanity/ = fast acceptance tests with known answers (marker `sanity`)
@@ -48,7 +47,6 @@ Not checked by the tools, follow by hand:
 
 - A module starts with a one-line docstring that states the convention or purpose. A public function's docstring gives the convention that matters (sign of the frequency, grid ends included, units in Hz). Comments explain why, not what.
 - Parameter objects are `@dataclass(frozen=True)`. Complex data is `complex128`.
-- Heavy numerics (FFT, linear algebra, convolution, `@`) go through `core/backend.py`.
 - Validate inputs and raise `ValueError` with a message that contains the offending values.
 - No references to the thesis, formula numbers, or internal gate/deviation labels in code, docstrings, tests or commit messages; write plain explanations.
 

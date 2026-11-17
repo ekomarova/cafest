@@ -1,4 +1,4 @@
-"""Cramer-Rao bounds for the frequency shift (all linear algebra through backend).
+"""Cramer-Rao bounds for the frequency shift.
 
 Model: x[n] = mu[n] + w[n], w ~ CN(0, sigma^2) with sigma^2 = E|w|^2 (real and imaginary parts sigma^2/2 each).
 Fisher information of a complex Gaussian with known covariance:
@@ -25,8 +25,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import numpy as np
-
-from . import backend
+import scipy.linalg
 
 
 def snr_lin(snr_db: float) -> float:
@@ -99,14 +98,14 @@ def fim(derivs: list[np.ndarray], sigma2: np.ndarray | float) -> np.ndarray:
     s2 = np.broadcast_to(np.asarray(sigma2, dtype=np.float64), (ch,))
     w = (1.0 / np.sqrt(s2))[:, None]
     dw = np.stack([(x * w).ravel() for x in d])  # (p, ch*n)
-    return 2.0 * backend.matmul(dw.conj(), dw.T).real
+    return 2.0 * (dw.conj() @ dw.T).real
 
 
 def bound(j: np.ndarray, idx: int = 0) -> float:
     """[J^-1]_{idx,idx} via a linear solve (no explicit inverse)."""
     e = np.zeros((j.shape[0], 1))
     e[idx, 0] = 1.0
-    return float(backend.solve(j, e)[idx, 0].real)
+    return float(scipy.linalg.solve(j, e, assume_a="gen")[idx, 0].real)
 
 
 def crlb_a_numeric(

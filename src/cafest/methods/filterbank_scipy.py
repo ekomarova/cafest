@@ -1,11 +1,11 @@
-"""filterbank-scipy: the same filter-bank algorithm with scipy.signal.oaconvolve (through the backend) as
+"""filterbank-scipy: the same filter-bank algorithm with scipy.signal.oaconvolve as
 convolution."""
 
 from __future__ import annotations
 
 import numpy as np
+import scipy.signal
 
-from ..core import backend
 from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
@@ -26,7 +26,7 @@ def caf_filterbank_scipy(
     lo, hi = common.check_lags(lags, m, nx)
     o0, o1 = common.out_index(lo, m), common.out_index(hi, m)
     nf = freqs.shape[0]
-    out = np.empty((hi - lo + 1, nf), dtype=backend.DTYPE)
+    out = np.empty((hi - lo + 1, nf), dtype=np.complex128)
     # oaconvolve output per filter is (nx + m - 1); keep the same memory rule as filterbank-overlap-save
     fc = max(1, int(mem_budget_mb * 1024 * 1024 // (3 * 16 * (nx + m - 1))))
     for c0 in range(0, nf, fc):
@@ -34,7 +34,7 @@ def caf_filterbank_scipy(
         with common.stage(stages, "pre"):
             h = common.bank(ref, fch, fs)
         with common.stage(stages, "fft"):
-            y = backend.oaconvolve(rx[None, :], h, mode="full", axes=-1)
+            y = scipy.signal.oaconvolve(rx[None, :], h, mode="full", axes=-1)
         with common.stage(stages, "post"):
             out[:, c0 : c0 + fc] = y[:, o0 : o1 + 1].T
     return out

@@ -20,8 +20,8 @@ from contextlib import AbstractContextManager
 from typing import Any
 
 import numpy as np
+import scipy.fft
 
-from ..core import backend
 from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs_2d
@@ -72,9 +72,9 @@ def caf_blockdecim(
     need = ((s_hi // d) + n_blocks + 1) * d + d
     right = max(0, need - (left + nx))
     n_lags = hi - lo + 1
-    caf = np.empty((n_lags, grid.n_points), dtype=backend.DTYPE)
+    caf = np.empty((n_lags, grid.n_points), dtype=np.complex128)
     with tick("pre"):
-        xp = np.concatenate([np.zeros(left, backend.DTYPE), rx, np.zeros(right, backend.DTYPE)])
+        xp = np.concatenate([np.zeros(left, np.complex128), rx, np.zeros(right, np.complex128)])
         c0 = np.ascontiguousarray(common.conj_ref(ref)[: n_blocks * d].reshape(n_blocks, d))  # S0
     max_p_bytes = 0
     for rho in range(d):
@@ -90,12 +90,12 @@ def caf_blockdecim(
         lc = min(lc, n_blocks)
         with tick("pre"):
             xb = xp[rho : rho + (q_hi + n_blocks) * d].reshape(q_hi + n_blocks, d)  # X_rho blocks b = 0 .. q_hi+L-1
-            rn = np.empty((nq, n_blocks), dtype=backend.DTYPE)
+            rn = np.empty((nq, n_blocks), dtype=np.complex128)
         for l0 in range(0, n_blocks, lc):
             l1 = min(n_blocks, l0 + lc)
             with tick("mid"):
                 xc = xb[l0 + q_lo : l1 + q_hi]  # columns b in [l0 + q_lo, l1 - 1 + q_hi]
-                p = backend.matmul(c0[l0:l1], np.ascontiguousarray(xc.T))  # (l1-l0, width)
+                p = c0[l0:l1] @ np.ascontiguousarray(xc.T)  # (l1-l0, width)
                 max_p_bytes = max(max_p_bytes, p.nbytes)
                 ll = np.arange(l1 - l0)
                 cols = ll[None, :] + (_diag_shift(qs) - q_lo)[:, None]
@@ -105,7 +105,7 @@ def caf_blockdecim(
         for r0 in range(0, nq, step):
             r1 = min(nq, r0 + step)
             with tick("fft"):
-                spec = backend.fft(rn[r0:r1], n=lp, axis=1)
+                spec = scipy.fft.fft(rn[r0:r1], n=lp, axis=1)
             with tick("post"):
                 caf[t_rows[r0:r1]] = spec[:, band]
     return caf, {

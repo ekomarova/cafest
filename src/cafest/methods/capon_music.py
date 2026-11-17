@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..core import backend
 from ..core.api import Result, Stages, methods, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs
@@ -102,7 +101,7 @@ def _capon_burg(
         float(freqs[j]),
         None,
         {"coarse_hz": f_c, "bin_hz": bin_hz, "order": p, "acm": acm, "n_fine": int(freqs.shape[0])},
-        pk.astype(backend.DTYPE),
+        pk.astype(np.complex128),
     )
 
 
@@ -231,5 +230,5 @@ def music(
             "driver": driver,
             "n_fine": int(freqs.shape[0]),
         },
-        ps.astype(backend.DTYPE),
+        ps.astype(np.complex128),
     )

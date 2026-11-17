@@ -56,4 +56,3 @@ Details are in the docstrings (`help(...)`).
 - `cafest.core.signals`: `SignalSpec`, `generate(spec, seed)`: test signal pairs with noise at a given SNR.
 - `cafest.core.crlb`: Cramér–Rao bounds for the frequency of a tone.
 - `cafest.core.config`: `load_config(path)`: experiment description from YAML.
-- `cafest.core.backend`: `configure(workers=N)`: FFT threads.

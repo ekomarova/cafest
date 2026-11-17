@@ -9,8 +9,8 @@ method is the starting point for the refinement methods.
 from __future__ import annotations
 
 import numpy as np
+import scipy.fft
 
-from ..core import backend
 from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec, coarse_freqs
 from ..core.peak import argmax_abs_2d
@@ -28,7 +28,7 @@ def fft_unpadded_spectrum(
         p = rx * np.conj(ref)
         r = p[: n * k].reshape(n, k).sum(axis=1)  # sum inside each block of K
     with stages("fft"):
-        spec = backend.fft(r)  # length n, no zero padding
+        spec = scipy.fft.fft(r)  # length n, no zero padding
     return spec, coarse_freqs(n, fs / k)
 
 
@@ -56,7 +56,7 @@ def _fft_unpadded_lags(
     f = coarse_freqs(n, grid.fs / k)
     band = _inband(f, grid)
     lo, hi = lags
-    out = np.empty((hi - lo + 1, band.size), dtype=backend.DTYPE)
+    out = np.empty((hi - lo + 1, band.size), dtype=np.complex128)
     step = common.lags_per_chunk(m, mem_budget_mb)
     for c0 in range(lo, hi + 1, step):
         c1 = min(hi, c0 + step - 1)
@@ -64,7 +64,7 @@ def _fft_unpadded_lags(
             p = common.lag_products(ref, rx, (c0, c1))
             r = p[:, : n * k].reshape(c1 - c0 + 1, n, k).sum(axis=2)
         with stages("fft"):
-            spec = backend.fft(r, axis=1)
+            spec = scipy.fft.fft(r, axis=1)
         with stages("post"):
             out[c0 - lo : c1 - lo + 1] = spec[:, band]
     return out, f[band], n

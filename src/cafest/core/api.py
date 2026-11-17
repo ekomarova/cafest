@@ -11,7 +11,6 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike
 
-from . import backend
 from .grid import GridSpec
 
 
@@ -70,7 +69,7 @@ def methods() -> dict[str, MethodInfo]:
 class Stages:
     """Wall-clock time per stage, in seconds.
 
-    pre: before the FFT; fft: backend FFTs; mid: spectrum products; post: peak search and refinement.
+    pre: before the FFT; fft: the FFTs; mid: spectrum products; post: peak search and refinement.
     """
 
     def __init__(self) -> None:
@@ -88,7 +87,7 @@ class Stages:
 
 def _aligned_window(rx: np.ndarray, lag: int, length: int) -> np.ndarray:
     """rx[lag : lag + length], zero-filled where the window leaves rx."""
-    window = np.zeros(length, dtype=backend.DTYPE)
+    window = np.zeros(length, dtype=np.complex128)
     lo, hi = max(lag, 0), min(lag + length, rx.shape[0])
     if hi > lo:
         window[lo - lag : hi - lag] = rx[lo:hi]
@@ -98,9 +97,9 @@ def _aligned_window(rx: np.ndarray, lag: int, length: int) -> np.ndarray:
 def _prepare_signals(ref: ArrayLike, rx: ArrayLike) -> tuple[np.ndarray, np.ndarray, bool]:
     """1-D complex128 C-contiguous versions of the inputs, and whether any of them had to be converted or copied."""
     copied = any(
-        not (isinstance(x, np.ndarray) and x.dtype == backend.DTYPE and x.flags.c_contiguous) for x in (ref, rx)
+        not (isinstance(x, np.ndarray) and x.dtype == np.complex128 and x.flags.c_contiguous) for x in (ref, rx)
     )
-    ref, rx = backend.as_c128(ref), backend.as_c128(rx)
+    ref, rx = np.ascontiguousarray(ref, dtype=np.complex128), np.ascontiguousarray(rx, dtype=np.complex128)
     if ref.ndim != 1 or rx.ndim != 1:
         raise ValueError(f"ref and rx must be 1-D, got shapes {ref.shape} and {rx.shape}")
     return ref, rx, copied

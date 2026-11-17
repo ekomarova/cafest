@@ -11,7 +11,6 @@ from typing import Any
 
 import numpy as np
 
-from ..core import backend
 from ..core.api import Stages
 
 
@@ -46,8 +45,8 @@ def bank(
     if width < m:
         raise ValueError(f"width {width} is smaller than the reference length {m}")
     if out is None:
-        out = np.empty((nf, width), dtype=backend.DTYPE)
-    if out.dtype != backend.DTYPE or out.ndim != 2 or out.shape[0] < nf or out.shape[1] != width:
+        out = np.empty((nf, width), dtype=np.complex128)
+    if out.dtype != np.complex128 or out.ndim != 2 or out.shape[0] < nf or out.shape[1] != width:
         raise ValueError(
             f"out must be complex128 with shape (>= {nf}, {width}), got {out.dtype} with shape {out.shape}"
         )
@@ -93,7 +92,7 @@ def lag_products(ref: np.ndarray, rx: np.ndarray, lags: tuple[int, int]) -> np.n
     lo, hi = check_lags(lags, m, nx)
     left = max(0, -lo)  # zeros needed before rx[0]
     right = max(0, hi + m - nx)  # zeros needed after rx[Nx-1]
-    xp = np.concatenate([np.zeros(left, backend.DTYPE), rx, np.zeros(right, backend.DTYPE)])
+    xp = np.concatenate([np.zeros(left, np.complex128), rx, np.zeros(right, np.complex128)])
     win = np.lib.stride_tricks.sliding_window_view(xp, m)  # win[j] = xp[j : j + m]
     return win[lo + left : hi + left + 1] * conj_ref(ref)[None, :]
 

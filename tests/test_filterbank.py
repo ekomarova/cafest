@@ -11,7 +11,6 @@ import scipy.signal
 
 import cafest
 from cafest import GridSpec
-from cafest.core import backend
 from cafest.core.signals import SignalSpec, generate
 from cafest.methods import common
 from cafest.methods import filterbank_overlap_save as fb_overlap_save
@@ -123,7 +122,6 @@ def test_inputs_not_modified_and_no_silent_copy_flags():
         r = cafest.estimate(m, p.ref, p.rx, GRID)
         assert r.diagnostics["input_copied"] is False
     assert [hashlib.sha256(x.tobytes()).hexdigest() for x in (p.ref, p.rx)] == h0
-    assert backend.as_c128(p.rx) is p.rx or np.shares_memory(backend.as_c128(p.rx), p.rx)
 
 
 def test_noncontiguous_and_wrong_dtype_are_converted_explicitly():
