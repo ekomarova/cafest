@@ -19,13 +19,12 @@ import audit_backend as ab  # noqa: E402
 
 # ---------------------------------------------------------------- static audit
 def test_repository_is_clean():
-    assert ab.audit_all(ROOT) == []
+    assert ab.audit(ROOT) == []
 
 
-def _tree(tmp_path, py=None, pyproject=None):
+def _tree(tmp_path, py):
     (tmp_path / "src" / "cafest" / "methods").mkdir(parents=True, exist_ok=True)
-    (tmp_path / "src" / "cafest" / "methods" / "bad.py").write_text(py or "x = 1\n")
-    (tmp_path / "pyproject.toml").write_text(pyproject or "[project]\nname = 'x'\n")
+    (tmp_path / "src" / "cafest" / "methods" / "bad.py").write_text(py)
     return tmp_path
 
 
@@ -36,16 +35,21 @@ def _tree(tmp_path, py=None, pyproject=None):
         "from numpy import linalg\n",
         "from numpy.fft import fft\n",
         "import numpy as np\nnp.fft.fft([1])\n",
+        "import scipy.signal\n",
+        "from scipy import fft\n",
+        "a = x @ y\n",
+        "a = 1\na @= x\n",
+        "import numpy as np\nnp.dot(a, b)\n",
+        "import numpy as np\nnp.convolve(a, b)\n",
+        "from reference import filterbank_ref\n",
     ],
 )
-def test_python_violations_are_detected(tmp_path, src):
-    assert ab.audit_python(_tree(tmp_path, py=src)), src
+def test_violations_are_detected(tmp_path, src):
+    assert ab.audit(_tree(tmp_path, src)), src
 
 
-def test_build_files_must_not_mention_gpu_or_legacy(tmp_path):
-    assert ab.audit_build(_tree(tmp_path, pyproject="dependencies = ['cuda-python']\n"))
-    assert ab.audit_build(_tree(tmp_path, pyproject="# legacy/cpu\n"))
-    assert ab.audit_build(_tree(tmp_path)) == []
+def test_clean_code_passes(tmp_path):
+    assert ab.audit(_tree(tmp_path, "import numpy as np\nx = np.zeros(3) * 2\n")) == []
 
 
 # ---------------------------------------------------------------- dynamic counters

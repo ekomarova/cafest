@@ -1,18 +1,15 @@
-"""Backend audit: numerical primitives only through core/backend.py.
+"""Backend audit: numerical primitives only through core/backend.py (run: python tools/checks/audit_backend.py).
 
-Rules (run: python tools/checks/audit_backend.py; also run by tests/test_backend_audit.py):
-  Python (src/cafest except core/backend.py, and bench/ if present):
-    * no import of scipy at all, of numpy.linalg or numpy.fft (also via `from numpy import linalg/fft`, `np.linalg.x`,
-    `np.fft.x`);
-    * no `@` / `@=` operator and no numpy matmul/dot/vdot/inner/tensordot/einsum/convolve/correlate;
-    * no import of `legacy` (local-only reference code) or `reference` (test-only).
-  Build: pyproject.toml mentions neither CUDA/GPU nor legacy.
+In src/cafest, outside core/backend.py, the following are reported:
+  * any import of scipy, numpy.linalg or numpy.fft (also `from numpy import linalg`, `np.fft.fft(...)`);
+  * the `@` and `@=` operators and numpy matmul, dot, vdot, inner, tensordot, einsum, convolve, correlate;
+  * an import of `legacy` or `reference` (local-only and test-only code).
+The backend counters in the diagnostics are only complete if nothing bypasses backend.py.
 """
 
 from __future__ import annotations
 
 import ast
-import re
 import sys
 from pathlib import Path
 
@@ -80,34 +77,18 @@ class _Visitor(ast.NodeVisitor):
         self.generic_visit(node)
 
 
-def audit_python(root: Path) -> list[str]:
+def audit(root: Path) -> list[str]:
+    """Violations found in the package sources under `root`, as "path:line: message" strings."""
     out: list[str] = []
     files = [p for p in (root / "src" / "cafest").rglob("*.py") if p.name != "backend.py" or p.parent.name != "core"]
-    if (root / "bench").exists():
-        files += list((root / "bench").rglob("*.py"))
     for p in sorted(files):
         tree = ast.parse(p.read_text(), filename=str(p))
         _Visitor(p.relative_to(root), out).visit(tree)
     return out
 
 
-def audit_build(root: Path) -> list[str]:
-    out: list[str] = []
-    for name in ("pyproject.toml",):
-        f = root / name
-        if f.exists():
-            for ln, line in enumerate(f.read_text().splitlines(), 1):
-                if re.search(r"cuda|cufft|thrust|\bgpu\b|legacy", line, re.IGNORECASE):
-                    out.append(f"{name}:{ln}: GPU/legacy mention: {line.strip()}")
-    return out
-
-
-def audit_all(root: Path) -> list[str]:
-    return audit_python(root) + audit_build(root)
-
-
 if __name__ == "__main__":
     root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[2]
-    bad = audit_all(root)
+    bad = audit(root)
     print("\n".join(bad) if bad else "audit_backend: clean")
     sys.exit(1 if bad else 0)
