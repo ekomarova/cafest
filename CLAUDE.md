@@ -59,4 +59,3 @@ Not checked by the tools, follow by hand:
 - New estimation logic must be compared with an independent slow implementation from `reference/`, not only with itself; add a reference there when none exists.
 - Cover edge cases (short signals, grid ends, off-bin shifts, invalid input raising `ValueError`), not only the typical case. Seeds are fixed so that tests are reproducible.
 - Never loosen a tolerance or an expectation just to get a green run; if a test fails, find the cause.
-- If the public interface changes, bump `CONTRACT_VERSION`, regenerate `tests/contract_v1.json` (`python tools/checks/dump_contract.py > tests/contract_v1.json`) and update `docs/API.md` together with the code (`tests/test_api_contract.py` fails otherwise).

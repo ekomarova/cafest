@@ -59,4 +59,3 @@ Details are in the docstrings (`help(...)`).
 - `cafest.core.config`: `load_config(path)`: experiment description from YAML.
 - `cafest.core.backend`: `configure(workers=N)`: FFT threads.
 - `cafest.build_info()`, `cafest.run_metadata()`: environment record for experiment results.
-- `cafest.CONTRACT_VERSION`: version of the public interface.

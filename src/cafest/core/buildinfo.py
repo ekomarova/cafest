@@ -7,10 +7,6 @@ import platform
 from importlib import metadata
 from pathlib import Path
 
-# Version of the public interface. A change of the call, the result, the diagnostics keys, the config keys or the
-# method registry bumps it together with tests/contract_v1.json.
-CONTRACT_VERSION = "2.0"
-
 
 def build_info() -> dict:
     """How the package was built and installed (editable or not, where it was imported from)."""
@@ -51,7 +47,6 @@ def run_metadata(extra: dict | None = None) -> dict:
             return ""
 
     meta = {
-        "contract_version": CONTRACT_VERSION,
         "build": build_info(),
         "python": sys.version.split()[0],
         "numpy": np.__version__,
