@@ -3,7 +3,7 @@
 References (numbered as in docs/OVERVIEW.md): Capon 1969 [2], Schmidt 1986 [3], Burg 1967 [8], Musicus 1985 [9].
 
 Stage 1: coarse estimate f_c = peak of fft-unpadded (parameter k = block-sum window). Stage 2: pseudo-spectrum of the
-product x = rx conj(ref) on f_c +- w with step `step_hz` (config: refine), w = max(halfwidth_hz, halfwidth_min_bins *
+product x = rx conj(ref) on f_c +- w with step `step_hz`, w = max(halfwidth_hz, halfwidth_min_bins *
 coarse bin).
 Matrix order p: `order`, or round(order_frac * N); with neither, the fraction FROZEN_ORDER_FRAC (chosen by a scan on a
 development data set and fixed before the evaluation runs); `code_variant=True` selects the matrix orders N/90 (Capon)

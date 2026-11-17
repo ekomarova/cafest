@@ -1,6 +1,6 @@
 # cafest: overview
 
-`cafest` estimates the frequency shift (Doppler) between a reference signal and a received signal from their cross-ambiguity function (CAF). It has twelve methods behind one call, a test signal generator, Cramér–Rao bounds and a YAML experiment configuration. The call interface is in [API.md](API.md).
+`cafest` estimates the frequency shift (Doppler) between a reference signal and a received signal from their cross-ambiguity function (CAF). It has twelve methods behind one call, a test signal generator and Cramér–Rao bounds. The call interface is in [API.md](API.md).
 
 ## How it works
 

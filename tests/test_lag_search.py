@@ -1,4 +1,4 @@
-"""Lag-window search (unknown delay) and YAML experiment config."""
+"""Lag-window search (unknown delay)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import pytest
 
 import cafest
 from cafest import GridSpec
-from cafest.core import config as cfgmod
 from cafest.core.signals import SignalSpec, generate
 from cafest.methods import common
 from reference.direct import caf_direct
@@ -126,46 +125,3 @@ def test_mutation_lag_shift_is_detected(monkeypatch):
     monkeypatch.setattr(common, "lag_products", lambda r, x, lg: orig(r, x, (lg[0] + 1, lg[1] + 1)))
     bad = cafest.estimate("fft-zeropad", ref, rx, GRID, lags=(0, 29), keep_caf=True).caf
     assert not np.allclose(bad, exp, rtol=1e-9, atol=1e-9)
-
-
-# ------------------------------------------------------------------ YAML config
-def test_default_config_loads_and_round_trips(tmp_path):
-    cfg = cfgmod.load_config("configs/default.yaml")
-    assert cfg.grid_spec().n_points == 10001 and cfg.signal.fs == 600e3
-    assert [m.name for m in cfg.methods][:2] == ["fft-zeropad", "czt"] and cfg.unknown_delay.lag_window == (-100, 100)
-    p = tmp_path / "c.yaml"
-    cfgmod.dump_config(cfg, p)
-    assert cfgmod.load_config(p).to_dict() == cfg.to_dict()
-
-
-def test_refine_halfwidth_rule():
-    cfg = cfgmod.ExperimentConfig()
-    assert cfg.refine_halfwidth_hz(coarse_bin_hz=30.0) == 50.0  # N = 20000 at 600 kHz: bin 30 Hz < 50 Hz
-    assert cfg.refine_halfwidth_hz(coarse_bin_hz=60.0) == 60.0  # N = 10000: bin 60 Hz > 50 Hz, window grows to one bin
-    assert cfg.refine_halfwidth_hz(coarse_bin_hz=150.0) == 150.0  # N = 4000: the window must cover one coarse bin
-    cfg.refine.halfwidth_min_bins = 0.5
-    assert cfg.refine_halfwidth_hz(coarse_bin_hz=150.0) == 75.0
-
-
-def test_config_validation_rejects_bad_input():
-    with pytest.raises(ValueError):
-        cfgmod.ExperimentConfig.from_dict({"bogus": 1})
-    with pytest.raises(ValueError):
-        cfgmod.ExperimentConfig.from_dict({"signal": {"modulation": "fm"}})
-    with pytest.raises(ValueError):
-        cfgmod.ExperimentConfig.from_dict({"signal": {"nonsense": 1}})
-    with pytest.raises(ValueError):
-        cfgmod.ExperimentConfig.from_dict({"unknown_delay": {"lag_window": [5, 1]}})
-    with pytest.raises(ValueError):
-        cfgmod.ExperimentConfig.from_dict({"grid": {"f_min": 0, "f_max": 10, "df": 3.0}})
-    with pytest.raises(ValueError):
-        cfgmod.ExperimentConfig.from_dict({"refine": {"step_hz": 0}})
-
-
-def test_config_builds_signal_spec_and_runs_an_experiment():
-    cfg = cfgmod.ExperimentConfig.from_dict(
-        {"signal": {"n": 200, "snr_db": 20.0}, "grid": {"f_min": 0, "f_max": 3000, "df": 100.0}}
-    )
-    spec = cfg.signal_spec(shift=1234.4, delay=0.3)
-    p = generate(spec, seed=1)
-    assert cafest.estimate("czt", p.ref, p.rx, cfg.grid_spec()).f_hat == 1200.0

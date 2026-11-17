@@ -2,17 +2,16 @@
 
 ## Project
 
-`cafest` is a research library (pure Python 3.12, NumPy / SciPy) that compares methods for estimating the frequency shift (Doppler) between a reference and a received signal from their cross-ambiguity function (CAF). All 12 methods share one call, `cafest.estimate(method, ref, rx, grid, ...)`, so they can be compared on accuracy and speed. The package also has a test signal generator, Cramér–Rao bounds and a YAML experiment config. CPU only. Details: [docs/OVERVIEW.md](docs/OVERVIEW.md), [docs/API.md](docs/API.md).
+`cafest` is a research library (pure Python 3.12, NumPy / SciPy) that compares methods for estimating the frequency shift (Doppler) between a reference and a received signal from their cross-ambiguity function (CAF). All 12 methods share one call, `cafest.estimate(method, ref, rx, grid, ...)`, so they can be compared on accuracy and speed. The package also has a test signal generator and Cramér–Rao bounds. CPU only. Details: [docs/OVERVIEW.md](docs/OVERVIEW.md), [docs/API.md](docs/API.md).
 
 ## Project layout
 
 ```
-src/cafest/core/      public API (api.py), config, grid, peak search, signals, CRLB
+src/cafest/core/      public API (api.py), grid, peak search, signals, CRLB
 src/cafest/methods/   one module per method or group (flat; registry names are in docs/API.md)
 reference/            slow reference implementations written straight from the definitions; used by tests
 tests/                pytest suite; tests/sanity/ = fast acceptance tests with known answers (marker `sanity`)
-tools/                benchmarks/, checks/, experiments/: scripts, not part of the package
-configs/              YAML experiment configuration
+tools/                benchmarks/, experiments/, docs/: scripts, not part of the package
 docs/                 only API.md and OVERVIEW.md are tracked
 ```
 

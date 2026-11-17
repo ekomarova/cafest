@@ -88,5 +88,5 @@ def test_unknown_parameter_is_rejected_by_every_method():
 
 def test_dependencies_are_pinned_in_the_lock_file():
     lock = (ROOT / "uv.lock").read_text()
-    for pkg in ("numpy", "scipy", "pyyaml", "pyperf", "spectrum"):
+    for pkg in ("numpy", "scipy", "pyperf", "spectrum"):
         assert f'name = "{pkg}"' in lock, pkg

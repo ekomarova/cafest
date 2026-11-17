@@ -11,7 +11,7 @@ readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 authors = [{ name = "Evseniia Komarova" }]
-dependencies = ["numpy", "scipy", "pyyaml"]
+dependencies = ["numpy", "scipy"]
 
 [project.optional-dependencies]
 validation = ["spectrum"]
