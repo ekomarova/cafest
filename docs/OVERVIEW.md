@@ -37,7 +37,6 @@ The heavy numerical steps (FFT, CZT, convolution, SVD, matrix products) call Sci
 - All CAF methods (`fft-zeropad`, `czt`, `filterbank-overlap-save`, `filterbank-scipy`, `block-decim` with `d=1`) give the same CAF as the direct sum from the definition.
 - Noiseless signals are recovered to numerical precision; noisy signals are compared with the Cramér–Rao bound [11, 12] by Monte-Carlo.
 - Capon and MUSIC agree with the independent `Spectrum` library [13] (optional extra `validation`) to numerical precision for the same covariance matrix.
-- The public interface is fixed by a snapshot test (`tests/contract_v1.json`).
 
 ## Known limitations
 
@@ -70,14 +69,3 @@ Found in the sanity tests (`tests/sanity/`); they matter when choosing parameter
 16. L. R. Rabiner, B. Gold, *Theory and Application of Digital Signal Processing*, Prentice-Hall, Englewood Cliffs, NJ, 1975.
 
 The originals of [4], [10], [11], [12] and [15] were not consulted; the formulas that depend on them (the Jacobsen formula, the tone bound) were verified by independent derivation and numerical tests.
-
-## Related software
-
-Open-source programs that compute a CAF or a similar delay-Doppler surface, found on GitHub in October 2026 (the list is not exhaustive):
-
-- [GNSS-SDR](https://github.com/gnss-sdr/gnss-sdr): acquisition stage, a CAF over Doppler and code phase.
-- [pyapril](https://github.com/pyapril/pyapril): passive-radar detectors in Python.
-- [caf_cookoff](https://github.com/Teque5/caf_cookoff): speed comparison of a filter-bank CAF in Python, Rust and Go.
-- [blah2](https://github.com/30hours/blah2): passive-radar delay-Doppler map in C++; non-overlapping blocks, a correlation by FFT in each block, then an FFT across blocks.
-- [passiveRadar](https://github.com/Max-Manning/passiveRadar): passive-radar range-Doppler in Python; a filter bank (one full-length correlation per frequency) and a block-decimation variant.
-- [Spectrum](https://github.com/cokelaer/spectrum): Capon and MUSIC spectra [13]; used here for cross-checking.

@@ -6,6 +6,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import expected_values as ex
 import numpy as np
 
 import cafest
@@ -83,16 +84,19 @@ PARAB_GRID = [
     M("parabolic-interp-fft-zeropad", "parabolic-interp", "parab_grid", {"base": "fft-zeropad"}),
     M("parabolic-interp-czt", "parabolic-interp", "parab_grid", {"base": "czt"}),
 ]
-HIER = [M("hierarchical", "hierarchical", "hier")]
+# The refining methods get the fine step and window explicitly: the expectations (half a step, the fine nodes of the
+# independent pseudo-spectra) are computed from these same two numbers. Every test signal holds one tone, so music is
+# told nsig = 1.
+REFINE = {"step_hz": ex.REFINE_STEP_HZ, "halfwidth_hz": ex.REFINE_HALFWIDTH_HZ}
+HIER = [M("hierarchical", "hierarchical", "hier", dict(REFINE))]
 SPEC = [
-    M("capon-burg", "capon-burg", "spec", {"order": SPEC_ORDER}),
-    M("capon-sample", "capon-sample", "spec", {"order": SPEC_ORDER}),
-    M("music", "music", "spec", {"order": SPEC_ORDER}),
+    M("capon-burg", "capon-burg", "spec", {"order": SPEC_ORDER, **REFINE}),
+    M("capon-sample", "capon-sample", "spec", {"order": SPEC_ORDER, **REFINE}),
+    M("music", "music", "spec", {"order": SPEC_ORDER, "nsig": 1, **REFINE}),
 ]
 ALL = GRID + UNPADDED + PARAB_GRID + HIER + SPEC
 # 100 dB stands for 'no noise': the Burg form divides by the prediction-error power (a noise-free tone gives a division
 # by zero).
-# At 100 dB the tone bound is 4.5e-5 Hz (N = 3000), far below every tolerance used here.
 SPEC_SNR_DB = 100.0  # "noiseless" for the pseudo-spectrum methods (the Burg form divides by the prediction-error power)
 
 
@@ -121,15 +125,41 @@ def run(m: M, s1, s2, grid: GridSpec, **kw):
     return cafest.estimate(m.name, s1, s2, grid, **{**m.params, **kw})
 
 
-def tol_hz(m: M, bin_hz: float) -> float:
-    """Tolerance of f_hat for a tone exactly on a node of the method's own grid.
+def lag_product(s1, s2, lag: int = 0):
+    """x[k] = s2[k + lag] conj(s1[k]) for k < len(s1): the product the CAF sums at this lag."""
+    lag = int(lag)
+    return s2[lag : lag + s1.size] * np.conj(s1)
 
-    1e-6 Hz: grid nodes f_min + k df are exact to ~1e-9 Hz, and the interpolation offsets of an exact-node tone are
-    ~1e-13 bin.
-    Pseudo-spectrum methods: 0.02 Hz = half of the 0.01 Hz fine step (0.005) plus 0.015 for the peak shape at 100 dB.
-    The log-parabola on an exact node sees rounding noise in the neighbouring bins (ln of ~1e-13), so it gets 0.1 bin:
-    the denominator is about 2 (ln N - ln 1e-13) ~ 76 and the numerator at most ~5, i.e. an offset below ~0.07 bin.
+
+def node_bound_hz(m: M, n: int, bin_hz: float, f_max: float) -> float:
+    """How far f_hat of a method may be from a tone that sits exactly on a node of the method's own grid.
+
+    grid / unpadded / parabola on a grid: arithmetic of the node and the interpolation offset of an exact tone
+    (expected_values.node_tol_hz). hierarchical: the fine grid is anchored at the coarse peak, so half a fine step more.
+    log-parabola: the neighbours of an exact tone are rounding noise, whose logarithm is arbitrary; the formula then
+    only guarantees |offset| < 0.5 bin (both neighbours are below the centre, offset = (b - a) / (2 (a + b)) with a, b
+    > 0).
     """
+    if m.id == "three-bin-logparabola":
+        return 0.5 * bin_hz
+    base = ex.node_tol_hz(n, bin_hz, f_max)
+    return base + (ex.REFINE_STEP_HZ / 2 if m.family == "hier" else 0.0)
+
+
+def assert_node(m: M, r, s1, s2, truth: float, f_max: float, lag: int = 0, fs: float = FS) -> None:
+    """f_hat of method m is the tone `truth` that lies exactly on a node of its grid.
+
+    Pseudo-spectrum methods have no node to hit: their peak is compared with the peak of an independent
+    pseudo-spectrum (expected_values.pseudo_spectrum_peak) on the same fine nodes: at most one node apart, and no
+    further from the truth than the independent peak plus one node.
+    """
+    n, bin_hz = s1.size, fs / s1.size
     if m.family == "spec":
-        return 0.02
-    return 0.1 * bin_hz if m.id == "three-bin-logparabola" else 1e-6
+        x = lag_product(s1, s2, lag)
+        f_ind = ex.pseudo_spectrum_peak(m.name, x, SPEC_ORDER, ex.fine_nodes(r.diagnostics), fs)
+        slack = ex.REFINE_STEP_HZ + ex.EPS * f_max
+        assert abs(r.f_hat - f_ind) <= slack, (r.f_hat, f_ind)
+        assert abs(r.f_hat - truth) <= abs(f_ind - truth) + slack, (r.f_hat, f_ind, truth)
+        return
+    assert np.isfinite(r.f_hat)
+    assert abs(r.f_hat - truth) <= node_bound_hz(m, n, bin_hz, f_max), (m.id, r.f_hat, truth)

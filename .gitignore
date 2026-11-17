@@ -25,4 +25,3 @@ tools/legacy/
 # sanity run output
 tests/sanity/results/
 tests/sanity/EXPECTATIONS.md
-tests/sanity/snapshots/
