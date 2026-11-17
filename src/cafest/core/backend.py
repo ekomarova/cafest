@@ -1,18 +1,11 @@
 """Single computational backend (NumPy/SciPy) shared by every method.
 
-This is the ONLY module that may call scipy.fft, scipy.signal.oaconvolve/czt,
-numpy.linalg, scipy.linalg or the ``@`` operator (enforced by tools/checks/audit_backend.py).
-Method code holds the algorithmic logic; the numerical primitives come from here, with
-one fixed choice of function, dtype, worker count and FFT length rule.
-
-Fixed choices:
-  * FFT: scipy.fft, ``workers`` from the config, length rule ``fast_len`` (scipy next_fast_len);
-    lengths that define a frequency grid (e.g. fs/df) are used exactly, never rounded.
-  * SVD: scipy.linalg.svd, lapack_driver="gesvd".
-  * Linear solve: scipy.linalg.solve, assume_a="gen" (LU), no explicit inverses.
+The only module that may call scipy.fft, scipy.signal (oaconvolve, czt), numpy.linalg, scipy.linalg or the ``@``
+operator (checked by tools/checks/audit_backend.py), so that all methods use the same choices:
+  * FFT: scipy.fft with ``workers`` from the config. Lengths are rounded up with ``fast_len``, except lengths that
+    define a frequency grid (fs/df), which are used exactly.
+  * SVD: scipy.linalg.svd with lapack_driver="gesvd". Linear solve: scipy.linalg.solve (LU), no explicit inverses.
   * dtype complex128, C-contiguous.
-BLAS/LAPACK threads (Apple Accelerate) are controlled only by the VECLIB_MAXIMUM_THREADS
-environment variable set before the process starts; threadpoolctl does not see Accelerate.
 """
 
 from __future__ import annotations
