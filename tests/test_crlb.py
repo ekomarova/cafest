@@ -7,6 +7,7 @@ import pytest
 
 from cafest.core import crlb
 from cafest.core.signals import SignalSpec, generate
+from reference import crlb_numeric
 
 FS = 600e3
 N = 64
@@ -35,7 +36,7 @@ def test_control_value_for_the_default_scale():
 def test_numeric_fim_equals_tone_formula_for_constant_envelope():
     for n in (16, 64, 200):
         for snr in (0.5, 10.0, 1000.0):
-            num = crlb.crlb_a_numeric(_msk(n), sigma2=1.0 / snr)
+            num = crlb_numeric.crlb_a_numeric(_msk(n), sigma2=1.0 / snr)
             assert abs(num / crlb.tone_var_omega(n, snr) - 1.0) < 1e-6
 
 
@@ -43,26 +44,26 @@ def test_numeric_fim_for_varying_envelope_matches_weighted_formula():
     q = generate(SignalSpec(modulation="qam16", n=N), seed=2).ref_clean
     p, k = np.abs(q) ** 2, np.arange(N)
     expected = 0.1 / (2.0 * (np.sum(k**2 * p) - np.sum(k * p) ** 2 / np.sum(p)))
-    assert crlb.crlb_a_numeric(q, 0.1) == pytest.approx(expected, rel=1e-9)
+    assert crlb_numeric.crlb_a_numeric(q, 0.1) == pytest.approx(expected, rel=1e-9)
 
 
 def test_t_rms_form_equals_closed_form():
     s = _msk(N)
-    v_hz2 = crlb.tone_var_from_trms_hz2(crlb.t_rms(s, FS), N, 10.0)
+    v_hz2 = crlb_numeric.tone_var_from_trms_hz2(crlb_numeric.t_rms(s, FS), N, 10.0)
     assert v_hz2 == pytest.approx(crlb.tone_var_omega(N, 10.0) * (FS / (2 * np.pi)) ** 2, rel=1e-12)
 
 
 def test_unknown_amplitude_and_phase_do_not_change_the_bound_but_delay_does():
     s = _msk(N)
-    a_full = crlb.crlb_a_numeric(s, 0.1)
-    a_phase_only = crlb.crlb_a_numeric(s, 0.1, with_amplitude=False)
+    a_full = crlb_numeric.crlb_a_numeric(s, 0.1)
+    a_phase_only = crlb_numeric.crlb_a_numeric(s, 0.1, with_amplitude=False)
     assert a_full == pytest.approx(a_phase_only, rel=1e-12)  # amplitude decouples from omega
 
     def make(d):  # template at fractional delay
         return generate(SignalSpec(n=N, delay=d), seed=1).ref_clean
 
-    dtau = crlb.delay_derivative(make, 0.0)
-    joint = crlb.crlb_a_numeric(s, 0.1, extra=[dtau])
+    dtau = crlb_numeric.delay_derivative(make, 0.0)
+    joint = crlb_numeric.crlb_a_numeric(s, 0.1, extra=[dtau])
     assert joint >= a_full * (1 - 1e-12)  # extra nuisance parameter cannot lower the bound
     assert np.isfinite(joint)
 
@@ -70,15 +71,15 @@ def test_unknown_amplitude_and_phase_do_not_change_the_bound_but_delay_does():
 def test_b_numeric_matches_deterministic_closed_form_and_limits():
     s = _msk(48)
     for r1, r2 in ((10.0, 10.0), (100.0, 3.0), (0.316, 0.316), (5.0, 50.0)):
-        num = crlb.crlb_b_numeric(s, 1 / r1, 1 / r2)
+        num = crlb_numeric.crlb_b_numeric(s, 1 / r1, 1 / r2)
         assert abs(num / crlb.det_var_omega(48, r1, r2) - 1.0) < 1e-9
     # SNR1 -> infinity gives scenario (a) (both the numeric FIM and the closed forms)
-    num = crlb.crlb_b_numeric(s, 1e-10, 0.1)
+    num = crlb_numeric.crlb_b_numeric(s, 1e-10, 0.1)
     assert abs(num / crlb.tone_var_omega(48, 10.0) - 1.0) < 1e-6
     assert abs(crlb.det_var_omega(48, 1e12, 10.0) / crlb.tone_var_omega(48, 10.0) - 1.0) < 1e-9
     assert abs(crlb.cross_term_form_var_omega(48, 1e12, 10.0) / crlb.tone_var_omega(48, 10.0) - 1.0) < 1e-9
     # equal SNR: unknown signal doubles the variance, factor (L+P)/(LP) = 2
-    assert crlb.crlb_b_numeric(s, 0.1, 0.1) / crlb.tone_var_omega(48, 10.0) == pytest.approx(2.0, rel=1e-9)
+    assert crlb_numeric.crlb_b_numeric(s, 0.1, 0.1) / crlb.tone_var_omega(48, 10.0) == pytest.approx(2.0, rel=1e-9)
 
 
 def test_cross_term_form_has_a_cross_term_and_is_looser_at_low_snr():
