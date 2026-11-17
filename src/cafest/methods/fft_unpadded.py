@@ -91,7 +91,7 @@ def fft_unpadded(
         caf, fb, n = _fft_unpadded_lags(ref, rx, grid, k, lags, stages, mem_budget_mb)
         with stages("post"):
             i, j = argmax_abs_2d(caf)
-        return Result(float(fb[j]), float(lags[0] + i), {"bin_hz": grid.fs / (k * n), "freqs": fb, "K": k}, caf)
+        return Result(float(fb[j]), lags[0] + i, {"bin_hz": grid.fs / (k * n), "freqs": fb, "K": k}, caf)
     spec, f = fft_unpadded_spectrum(ref, rx, grid.fs, k, stages)
     with stages("post"):
         inband = _inband(f, grid)

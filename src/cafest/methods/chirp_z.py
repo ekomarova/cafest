@@ -45,7 +45,7 @@ def chirp_z(
                 caf[c0 - lo : c1 - lo + 1] = scipy.signal.czt(p, m=grid.n_points, w=w, a=a, axis=-1)
         with stages("post"):
             i, j = argmax_abs_2d(caf)
-        return Result(float(grid.freqs()[j]), float(lo + i), {"lags_per_chunk": step}, caf)
+        return Result(float(grid.freqs()[j]), lo + i, {"lags_per_chunk": step}, caf)
     with stages("pre"):
         p = rx * np.conj(ref)
     with stages("fft"):

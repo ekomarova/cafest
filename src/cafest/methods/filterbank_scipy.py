@@ -60,7 +60,7 @@ def filterbank_scipy(
         caf2d = caf_filterbank_scipy(ref, rx, freqs, grid.fs, lags, mem_budget_mb, stages)
         with stages("post"):
             i, j = argmax_abs_2d(caf2d)
-        return Result(float(freqs[j]), float(lags[0] + i), {}, caf2d)
+        return Result(float(freqs[j]), lags[0] + i, {}, caf2d)
     caf2d = caf_filterbank_scipy(ref, rx, freqs, grid.fs, (0, 0), mem_budget_mb, stages)
     with stages("post"):
         caf = caf2d[0]

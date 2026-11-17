@@ -45,7 +45,7 @@ def fft_zeropad(
                 caf[c0 - lo : c1 - lo + 1] = spec[:, idx]
         with stages("post"):
             i, j = argmax_abs_2d(caf)
-        return Result(float(grid.freqs()[j]), float(lo + i), {"nfft": nfft, "lags_per_chunk": step}, caf)
+        return Result(float(grid.freqs()[j]), lo + i, {"nfft": nfft, "lags_per_chunk": step}, caf)
     with stages("pre"):
         p = rx * np.conj(ref)  # A(f) = sum_k rx[k] conj(ref[k]) exp(-j 2 pi f k / fs)
     with stages("fft"):

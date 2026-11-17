@@ -116,6 +116,20 @@ def test_unknown_delay_window_validation():
         cafest.estimate("fft-zeropad", ref, rx, GRID, lags=(0, len(rx)))  # above Nx-1
 
 
+@pytest.mark.parametrize("lags", [(0.5, 10), (0, 10.0), ("0", "10"), (0, 10, 20), (5,), 5])
+def test_lags_must_be_a_pair_of_integers(lags):
+    ref, rx = _pair_with_delay()
+    with pytest.raises(ValueError, match="pair of integers"):
+        cafest.estimate("fft-zeropad", ref, rx, GRID, lags=lags)
+
+
+def test_numpy_integer_lags_are_accepted_and_tau_hat_is_an_int():
+    ref, rx = _pair_with_delay()
+    r = cafest.estimate("fft-zeropad", ref, rx, GRID, lags=(np.int64(0), np.int32(100)))
+    assert type(r.tau_hat) is int and r.tau_hat == 57
+    assert r.diagnostics["lags"] == (0, 100) and all(type(v) is int for v in r.diagnostics["lags"])
+
+
 def test_mutation_lag_shift_is_detected(monkeypatch):
     ref, rx = cx(40), cx(100)
     exp = np.stack([caf_direct(ref, rx, GRID.freqs(), FS, lag) for lag in range(0, 30)])

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
@@ -27,7 +28,7 @@ class Result:
     """
 
     f_hat: float
-    tau_hat: float | None
+    tau_hat: int | None
     diagnostics: dict = field(default_factory=dict)
     caf: np.ndarray | None = None
 
@@ -105,9 +106,12 @@ def _prepare_signals(ref: ArrayLike, rx: ArrayLike) -> tuple[np.ndarray, np.ndar
     return ref, rx, copied
 
 
-def _check_lags(lags: tuple, n_ref: int, n_rx: int) -> tuple[int, int]:
-    """The lag window as integers (lo, hi); ValueError unless -(n_ref - 1) <= lo <= hi <= n_rx - 1."""
-    lo, hi = int(lags[0]), int(lags[1])
+def _check_lags(lags: tuple[int, int], n_ref: int, n_rx: int) -> tuple[int, int]:
+    """The lag window (lo, hi); ValueError unless both are integers with -(n_ref - 1) <= lo <= hi <= n_rx - 1."""
+    try:
+        lo, hi = (operator.index(x) for x in lags)
+    except (TypeError, ValueError) as err:
+        raise ValueError(f"lags must be a pair of integers (lo, hi), got {lags!r}") from err
     if not (-(n_ref - 1) <= lo <= hi <= n_rx - 1):
         raise ValueError(f"lags {(lo, hi)} outside [{-(n_ref - 1)}, {n_rx - 1}]")
     return lo, hi
@@ -130,9 +134,9 @@ def _search_lags(
     # The coarse search uses the same block-sum length k as the refiner's own coarse step.
     coarse_params = {"k": params["k"]} if "k" in params else {}
     coarse = _REGISTRY["fft-unpadded"].fn(ref, rx, grid, stages=stages, lags=lags, **coarse_params)
-    coarse_lag = int(coarse.tau_hat)
+    coarse_lag = coarse.tau_hat
     result = info.fn(ref, _aligned_window(rx, coarse_lag, ref.shape[0]), grid, stages=stages, **params)
-    result.tau_hat = float(coarse_lag)
+    result.tau_hat = coarse_lag
     result.diagnostics.update(coarse_f_hat=coarse.f_hat, coarse_tau=coarse_lag, two_stage=True)
     result.caf = coarse.caf
     return result
@@ -144,7 +148,7 @@ def estimate(
     rx: ArrayLike,
     grid: GridSpec,
     *,
-    lags: tuple | None = None,
+    lags: tuple[int, int] | None = None,
     keep_caf: bool = False,
     **params: Any,
 ) -> Result:
@@ -176,10 +180,7 @@ def estimate(
             n_lags=lags[1] - lags[0] + 1,
             caf_bytes=int(result.caf.nbytes) if result.caf is not None else 0,
         )
-    result.diagnostics.update(
-        stage_time=dict(stages.t),
-        input_copied=input_copied,
-    )
+    result.diagnostics.update(stage_time=dict(stages.t), input_copied=input_copied)
     if not keep_caf:
         result.caf = None
     return result

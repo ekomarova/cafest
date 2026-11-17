@@ -101,7 +101,7 @@ def filterbank_overlap_save(
         )
         with stages("post"):
             i, j = argmax_abs_2d(caf2d)
-        return Result(float(freqs[j]), float(lags[0] + i), plan, caf2d)
+        return Result(float(freqs[j]), lags[0] + i, plan, caf2d)
     caf2d, plan = caf_filterbank_os(
         ref, rx, freqs, grid.fs, (0, 0), c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
     )

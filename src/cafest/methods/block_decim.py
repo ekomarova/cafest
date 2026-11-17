@@ -147,6 +147,4 @@ def block_decim(
     freqs = grid.freqs()
     with stages("post"):
         i, j = argmax_abs_2d(caf2d)
-    return Result(
-        float(freqs[j]), float(lags[0] + i) if search_lags else None, plan, caf2d if search_lags else caf2d[0]
-    )
+    return Result(float(freqs[j]), lags[0] + i if search_lags else None, plan, caf2d if search_lags else caf2d[0])
