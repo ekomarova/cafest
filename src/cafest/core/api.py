@@ -103,6 +103,50 @@ def _aligned_window(rx: np.ndarray, lag: int, length: int) -> np.ndarray:
     return window
 
 
+def _prepare_signals(ref: ArrayLike, rx: ArrayLike) -> tuple[np.ndarray, np.ndarray, bool]:
+    """1-D complex128 C-contiguous versions of the inputs, and whether any of them had to be converted or copied."""
+    copied = any(
+        not (isinstance(x, np.ndarray) and x.dtype == backend.DTYPE and x.flags.c_contiguous) for x in (ref, rx)
+    )
+    ref, rx = backend.as_c128(ref), backend.as_c128(rx)
+    if ref.ndim != 1 or rx.ndim != 1:
+        raise ValueError(f"ref and rx must be 1-D, got shapes {ref.shape} and {rx.shape}")
+    return ref, rx, copied
+
+
+def _check_lags(lags: tuple, n_ref: int, n_rx: int) -> tuple[int, int]:
+    """The lag window as integers (lo, hi); ValueError unless -(n_ref - 1) <= lo <= hi <= n_rx - 1."""
+    lo, hi = int(lags[0]), int(lags[1])
+    if not (-(n_ref - 1) <= lo <= hi <= n_rx - 1):
+        raise ValueError(f"lags {(lo, hi)} outside [{-(n_ref - 1)}, {n_rx - 1}]")
+    return lo, hi
+
+
+def _search_lags(
+    info: MethodInfo,
+    ref: np.ndarray,
+    rx: np.ndarray,
+    grid: GridSpec,
+    stages: Stages,
+    lags: tuple[int, int],
+    params: dict[str, Any],
+) -> Result:
+    """Run a method over the lag window: directly if it searches lags itself, otherwise in two stages."""
+    if info.lag_search:
+        return info.fn(ref, rx, grid, stages=stages, lags=lags, **params)
+    if not info.refine:
+        raise NotImplementedError(f"method {info.name!r} does not support lags")
+    # The coarse search uses the same block-sum length k as the refiner's own coarse step.
+    coarse_params = {"k": params["k"]} if "k" in params else {}
+    coarse = _REGISTRY["fft-unpadded"].fn(ref, rx, grid, stages=stages, lags=lags, **coarse_params)
+    coarse_lag = int(coarse.tau_hat)
+    result = info.fn(ref, _aligned_window(rx, coarse_lag, ref.shape[0]), grid, stages=stages, **params)
+    result.tau_hat = float(coarse_lag)
+    result.diagnostics.update(coarse_f_hat=coarse.f_hat, coarse_tau=coarse_lag, two_stage=True)
+    result.caf = coarse.caf
+    return result
+
+
 def estimate(
     method: str,
     ref: ArrayLike,
@@ -127,13 +171,7 @@ def estimate(
     if method not in _REGISTRY:
         raise KeyError(f"unknown method {method!r}; known: {sorted(_REGISTRY)}")
     info = _REGISTRY[method]
-    input_copied = any(
-        not (isinstance(x, np.ndarray) and x.dtype == backend.DTYPE and x.flags.c_contiguous) for x in (ref, rx)
-    )
-    ref = backend.as_c128(ref)
-    rx = backend.as_c128(rx)
-    if ref.ndim != 1 or rx.ndim != 1:
-        raise ValueError(f"ref and rx must be 1-D, got shapes {ref.shape} and {rx.shape}")
+    ref, rx, input_copied = _prepare_signals(ref, rx)
     backend.reset_counters()
     stages = Stages()
     if lags is None:
@@ -141,25 +179,11 @@ def estimate(
             raise ValueError(f"without lags ref and rx must have equal length, got {ref.shape[0]} and {rx.shape[0]}")
         result = info.fn(ref, rx, grid, stages=stages, **params)
     else:
-        n_ref, n_rx = ref.shape[0], rx.shape[0]
-        lag_lo, lag_hi = int(lags[0]), int(lags[1])
-        if not (-(n_ref - 1) <= lag_lo <= lag_hi <= n_rx - 1):
-            raise ValueError(f"lags {(lag_lo, lag_hi)} outside [{-(n_ref - 1)}, {n_rx - 1}]")
-        if info.lag_search:
-            result = info.fn(ref, rx, grid, stages=stages, lags=(lag_lo, lag_hi), **params)
-        elif info.refine:
-            coarse_params = {"k": params["k"]} if "k" in params else {}
-            coarse = _REGISTRY["fft-unpadded"].fn(ref, rx, grid, stages=stages, lags=(lag_lo, lag_hi), **coarse_params)
-            coarse_lag = int(coarse.tau_hat)
-            result = info.fn(ref, _aligned_window(rx, coarse_lag, n_ref), grid, stages=stages, **params)
-            result.tau_hat = float(coarse_lag)
-            result.diagnostics.update(coarse_f_hat=coarse.f_hat, coarse_tau=coarse_lag, two_stage=True)
-            result.caf = coarse.caf
-        else:
-            raise NotImplementedError(f"method {method!r} does not support lags")
+        lags = _check_lags(lags, ref.shape[0], rx.shape[0])
+        result = _search_lags(info, ref, rx, grid, stages, lags, params)
         result.diagnostics.update(
-            lags=(lag_lo, lag_hi),
-            n_lags=lag_hi - lag_lo + 1,
+            lags=lags,
+            n_lags=lags[1] - lags[0] + 1,
             caf_bytes=int(result.caf.nbytes) if result.caf is not None else 0,
         )
     result.diagnostics.update(
