@@ -12,6 +12,13 @@ from cafest import GridSpec
 from cafest.core.signals import SignalSpec, generate
 
 SAMPLE_RATE_HZ = 600e3
+
+# Frequency grids shared by the tests: the band is 0 .. 10 kHz (SIGNED: -10 .. 10 kHz), the number is the step.
+GRID_1HZ = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 1.0)
+GRID_10HZ = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 10.0)
+GRID_100HZ = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 100.0)
+GRID_250HZ = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 250.0)
+SIGNED_GRID_10HZ = GridSpec(SAMPLE_RATE_HZ, -10e3, 10e3, 10.0)
 BASE_SEED = 20261022  # any number; keeps these data apart from the data of other tests
 
 

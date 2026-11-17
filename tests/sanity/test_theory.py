@@ -5,7 +5,18 @@ from __future__ import annotations
 import expected_values as ex
 import numpy as np
 import pytest
-from sanity_common import GRID_METHODS, PSEUDO_SPECTRUM_METHODS, REFINE_PARAMS, SAMPLE_RATE_HZ, fixed_seed, pair
+from sanity_common import (
+    GRID_1HZ,
+    GRID_10HZ,
+    GRID_250HZ,
+    GRID_METHODS,
+    PSEUDO_SPECTRUM_METHODS,
+    REFINE_PARAMS,
+    SAMPLE_RATE_HZ,
+    SIGNED_GRID_10HZ,
+    fixed_seed,
+    pair,
+)
 
 import cafest
 from cafest import GridSpec
@@ -30,7 +41,7 @@ def _lobe_metrics(a, f, f0, bin_hz):
 def test_rectangular_window_main_lobe_and_first_sidelobe():
     n, f0 = 500, 5000.0
     s1, s2 = pair("msk", n, shift=f0, seed=fixed_seed(11))
-    g = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 1.0)
+    g = GRID_1HZ
     r = cafest.estimate("fft-zeropad", s1, s2, g, keep_caf=True)
     f, bin_hz = g.freqs(), SAMPLE_RATE_HZ / n
     # |s| = 1, so |A(f)| is the Dirichlet kernel of the tone: compute it by the direct sum and by the closed form
@@ -73,12 +84,9 @@ def _local_maxima(a, min_rel, within=None):
     return i if within is None else i[(i >= within[0]) & (i <= within[1])]
 
 
-TONES_GRID = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 10.0)
-
-
 def _estimate(method, s1, s2, **kw):
     extra = {"nsig": kw.pop("nsig", 1)} if method.name == "music" else {}
-    return cafest.estimate(method.name, s1, s2, TONES_GRID, order=TONES_ORDER, **REFINE_PARAMS, **extra, **kw)
+    return cafest.estimate(method.name, s1, s2, GRID_10HZ, order=TONES_ORDER, **REFINE_PARAMS, **extra, **kw)
 
 
 @pytest.mark.parametrize("method", PSEUDO_SPECTRUM_METHODS, ids=repr)
@@ -102,12 +110,12 @@ def _two_tone_case(phase, snr_db=30.0):
 @pytest.mark.parametrize("phase", [0.0, np.pi / 2])
 def test_two_tones_periodogram_equals_the_direct_sum(phase):
     _, _, s1, s2 = _two_tone_case(phase)
-    per = cafest.estimate("fft-zeropad", s1, s2, TONES_GRID, keep_caf=True)
-    f = TONES_GRID.freqs()
+    per = cafest.estimate("fft-zeropad", s1, s2, GRID_10HZ, keep_caf=True)
+    f = GRID_10HZ.freqs()
     direct = np.abs(caf_direct(s1, s2, f, SAMPLE_RATE_HZ, 0))
     x = s2 * np.conj(s1)
     # the periodogram equals the direct sum up to FFT rounding, so its maxima are those of the independent curve
-    bound = ex.fft_error(TONES_LEN, TONES_GRID.n_points, np.linalg.norm(x), np.sqrt(TONES_LEN))
+    bound = ex.fft_error(TONES_LEN, GRID_10HZ.n_points, np.linalg.norm(x), np.sqrt(TONES_LEN))
     assert np.max(np.abs(np.abs(per.caf) - direct)) <= bound
 
 
@@ -115,7 +123,7 @@ def test_two_tones_periodogram_equals_the_direct_sum(phase):
 @pytest.mark.parametrize("phase", [0.0, np.pi / 2])
 def test_music_equals_independent_music_on_two_close_tones(order, phase):
     _, _, s1, s2 = _two_tone_case(phase)
-    r = cafest.estimate("music", s1, s2, TONES_GRID, order=order, nsig=2, keep_caf=True, **REFINE_PARAMS)
+    r = cafest.estimate("music", s1, s2, GRID_10HZ, order=order, nsig=2, keep_caf=True, **REFINE_PARAMS)
     freqs = ex.fine_nodes(r.diagnostics)
     x = s2 * np.conj(s1)
     ind = ex.music_spectrum(x, order, 2, freqs, SAMPLE_RATE_HZ)
@@ -183,7 +191,7 @@ def _caf_bound(method_id, n, g, s1, s2, ref):
 @pytest.mark.parametrize("method", [x for x in GRID_METHODS if x.id != "block-decim-d8"], ids=repr)
 def test_grid_methods_equal_the_direct_definition_on_all_lags(method, n):
     s1, s2 = pair("msk", n, shift=1234.5, snr_db=10.0, seed=fixed_seed(19, n), ext=8)
-    g = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 250.0)  # 41 points, fs/df = 2400
+    g = GRID_250HZ  # 41 points, fs/df = 2400
     lags = (-(n - 1), n + 15)
     r = cafest.estimate(method.name, s1, s2, g, mode="B", lags=lags, keep_caf=True, **method.params)
     ref = np.stack([caf_direct(s1, s2, g.freqs(), SAMPLE_RATE_HZ, lag) for lag in range(lags[0], lags[1] + 1)])
@@ -193,7 +201,6 @@ def test_grid_methods_equal_the_direct_definition_on_all_lags(method, n):
 # block-decim: d = 1 against the direct sum, attenuation by block sums, admissible d, frequency step.
 
 BLOCK_TEST_LEN = 3200
-BLOCK_TEST_GRID = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 10.0)
 
 
 def _dirichlet_ratio(f, d):
@@ -204,7 +211,7 @@ def _dirichlet_ratio(f, d):
 def test_block_decim_d1_equals_direct_caf_and_other_d_run(d):
     n = 64
     s1, s2 = pair("msk", n, shift=1234.5, snr_db=10.0, seed=fixed_seed(17, d))
-    g = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 250.0)  # 41 points, fs/df = 2400
+    g = GRID_250HZ  # 41 points, fs/df = 2400
     lags = (-(n - 1), n - 1)
     r = cafest.estimate("block-decim", s1, s2, g, mode="B", lags=lags, keep_caf=True, d=d)
     if d == 1:
@@ -229,9 +236,9 @@ def _ratio_bound(a_d, a_1, d):
 @pytest.mark.parametrize("d", [1, 2, 4, 8, 16])
 def test_block_decim_peak_attenuation_follows_the_dirichlet_ratio(d, f):
     s1, s2 = pair("msk", BLOCK_TEST_LEN, shift=f, seed=fixed_seed(17, 100))
-    idx = int(round(f / BLOCK_TEST_GRID.df))
-    a1 = abs(cafest.estimate("block-decim", s1, s2, BLOCK_TEST_GRID, keep_caf=True, d=1).caf[idx])
-    ad = abs(cafest.estimate("block-decim", s1, s2, BLOCK_TEST_GRID, keep_caf=True, d=d).caf[idx])
+    idx = int(round(f / GRID_10HZ.df))
+    a1 = abs(cafest.estimate("block-decim", s1, s2, GRID_10HZ, keep_caf=True, d=1).caf[idx])
+    ad = abs(cafest.estimate("block-decim", s1, s2, GRID_10HZ, keep_caf=True, d=d).caf[idx])
     # a block sum of d samples attenuates the peak by sin(pi f d/fs) / (d sin(pi f/fs))
     assert abs(ad / a1 / _dirichlet_ratio(f, d) - 1) <= _ratio_bound(ad, a1, d)
 
@@ -263,9 +270,9 @@ def test_fft_unpadded_block_sum_k_follows_the_same_attenuation_law():
     out = {}
     for f in (1125.0, 5062.5, 9000.0):  # nodes of the 187.5 Hz bins
         s1, s2 = pair("msk", BLOCK_TEST_LEN, shift=f, seed=fixed_seed(17, 102))
-        peak1 = np.max(np.abs(cafest.estimate("fft-unpadded", s1, s2, BLOCK_TEST_GRID, k=1, keep_caf=True).caf))
+        peak1 = np.max(np.abs(cafest.estimate("fft-unpadded", s1, s2, GRID_10HZ, k=1, keep_caf=True).caf))
         for k in (1, 2, 4, 8, 16):
-            pk = np.max(np.abs(cafest.estimate("fft-unpadded", s1, s2, BLOCK_TEST_GRID, k=k, keep_caf=True).caf))
+            pk = np.max(np.abs(cafest.estimate("fft-unpadded", s1, s2, GRID_10HZ, k=k, keep_caf=True).caf))
             out[(f, k)] = (pk / peak1, _dirichlet_ratio(f, k))
             # the same law as block-decim with d = k
             assert abs(out[(f, k)][0] / out[(f, k)][1] - 1) <= _ratio_bound(pk, peak1, k)
@@ -287,7 +294,6 @@ def test_block_decim_frequency_step_is_fs_over_n(k):
 
 HIER_LEN = 3000
 HIER_SHIFT_HZ = 2345.6
-HIER_GRID = GridSpec(SAMPLE_RATE_HZ, -10e3, 10e3, 10.0)
 
 
 @pytest.mark.parametrize(
@@ -302,19 +308,19 @@ HIER_GRID = GridSpec(SAMPLE_RATE_HZ, -10e3, 10e3, 10.0)
 )
 def test_hierarchical_equals_fine_grid_search_without_noise(kw):
     s1, s2 = pair("msk", HIER_LEN, shift=HIER_SHIFT_HZ, seed=fixed_seed(18))
-    r = cafest.estimate("hierarchical", s1, s2, HIER_GRID, halfwidth_hz=ex.REFINE_HALFWIDTH_HZ, **kw)
+    r = cafest.estimate("hierarchical", s1, s2, SIGNED_GRID_10HZ, halfwidth_hz=ex.REFINE_HALFWIDTH_HZ, **kw)
     step = kw["step_hz"]
     n = r.diagnostics["n_fine"]
     lo = r.diagnostics["coarse_hz"] - (n // 2) * step  # the fine nodes are anchored at the coarse estimate
     ref = cafest.estimate("czt", s1, s2, GridSpec(SAMPLE_RATE_HZ, lo, lo + (n - 1) * step, step)).f_hat
     # same nodes, same CAF: the same peak, within half a fine step of the truth
-    assert abs(r.f_hat - ref) <= ex.EPS * HIER_GRID.f_max
-    assert abs(r.f_hat - HIER_SHIFT_HZ) <= step / 2 + ex.EPS * HIER_GRID.f_max
+    assert abs(r.f_hat - ref) <= ex.EPS * SIGNED_GRID_10HZ.f_max
+    assert abs(r.f_hat - HIER_SHIFT_HZ) <= step / 2 + ex.EPS * SIGNED_GRID_10HZ.f_max
 
 
 def test_hierarchical_coarse_stage_failure_is_bounded_by_the_window():
     n, fails, rows = 1000, 0, []
-    g = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 10.0)
+    g = GRID_10HZ
     slack = ex.EPS * g.f_max
     for i in range(100):
         s1, s2 = pair("msk", n, shift=4321.0, snr_db=-35.0, seed=fixed_seed(18, 1, i))

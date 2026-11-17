@@ -12,7 +12,7 @@ from functools import cache
 import expected_values as ex
 import numpy as np
 import pytest
-from sanity_common import SAMPLE_RATE_HZ, fixed_seed
+from sanity_common import GRID_1HZ, GRID_10HZ, SAMPLE_RATE_HZ, fixed_seed
 
 import cafest
 from cafest import GridSpec
@@ -22,7 +22,6 @@ from cafest.core.signals import SignalSpec, generate
 pytestmark = pytest.mark.slow
 
 SIGNAL_LEN = 10000
-ONE_HZ_GRID = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 1.0)
 
 
 @cache
@@ -37,7 +36,7 @@ def _realisations(r, n, snr_db, noisy, tag):
     return out
 
 
-def _errors(method, data, grid=ONE_HZ_GRID, **kw):
+def _errors(method, data, grid=GRID_1HZ, **kw):
     return np.array([cafest.estimate(method, s1, s2, grid, **kw).f_hat - f for s1, s2, f in data])
 
 
@@ -94,7 +93,7 @@ def test_bias_is_within_the_standard_error_of_the_mean(case):
 
 def _is_maximiser(a, f_hat, bound):
     """f_hat is a node where the CZT magnitude is the maximum, up to rounding."""
-    return a[int(round((f_hat - ONE_HZ_GRID.f_min) / ONE_HZ_GRID.df))] >= a.max() - bound
+    return a[int(round((f_hat - GRID_1HZ.f_min) / GRID_1HZ.df))] >= a.max() - bound
 
 
 def test_grid_methods_pick_a_maximiser_of_the_same_caf():
@@ -103,15 +102,15 @@ def test_grid_methods_pick_a_maximiser_of_the_same_caf():
     misses = dict.fromkeys([n for n, _ in names] + ["czt"], 0)
     rows = {k: [] for k in misses}
     for s1, s2, shift in data:
-        ref = cafest.estimate("czt", s1, s2, ONE_HZ_GRID, keep_caf=True)
+        ref = cafest.estimate("czt", s1, s2, GRID_1HZ, keep_caf=True)
         a = np.abs(ref.caf)
         bound = ex.czt_error(
-            SIGNAL_LEN, ONE_HZ_GRID.n_points, a.max()
+            SIGNAL_LEN, GRID_1HZ.n_points, a.max()
         )  # the czt value itself is only known to this accuracy
         rows["czt"].append(ref.f_hat - shift)
         for name, kw in names:
             if name == "fft-zeropad":
-                f_hat = cafest.estimate(name, s1, s2, ONE_HZ_GRID, **kw).f_hat
+                f_hat = cafest.estimate(name, s1, s2, GRID_1HZ, **kw).f_hat
             else:
                 # same nodes, narrow band (a full-band filter bank takes seconds per call)
                 g = GridSpec(SAMPLE_RATE_HZ, round(shift) - 100.0, round(shift) + 100.0, 1.0)
@@ -126,11 +125,11 @@ def test_grid_methods_pick_a_maximiser_of_the_same_caf():
 def test_full_band_filter_banks_on_a_few_realisations():
     data = _realisations(RUNS, SIGNAL_LEN, 10.0, "rx", 1)[:3]  # a full-band filter bank costs ~7 s per call
     for s1, s2, _ in data:
-        ref = cafest.estimate("czt", s1, s2, ONE_HZ_GRID, keep_caf=True)
+        ref = cafest.estimate("czt", s1, s2, GRID_1HZ, keep_caf=True)
         a = np.abs(ref.caf)
-        bound = ex.czt_error(SIGNAL_LEN, ONE_HZ_GRID.n_points, a.max())
+        bound = ex.czt_error(SIGNAL_LEN, GRID_1HZ.n_points, a.max())
         for name in ("filterbank-overlap-save", "filterbank-scipy"):
-            assert _is_maximiser(a, cafest.estimate(name, s1, s2, ONE_HZ_GRID).f_hat, bound)
+            assert _is_maximiser(a, cafest.estimate(name, s1, s2, GRID_1HZ).f_hat, bound)
 
 
 @pytest.mark.parametrize("case", COMPARED_METHODS, ids=_name)
@@ -153,15 +152,13 @@ def test_rmse_follows_the_bound_with_snr_and_with_length(axis, values):
     for v in values:
         n, snr = (SIGNAL_LEN, v) if axis == "snr" else (v, 10.0)
         data = _realisations(r, n, snr, "rx", 2)
-        hier.append(
-            _rmse(_errors("hierarchical", data, GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 1.0), step_hz=ex.REFINE_STEP_HZ))
-        )
-        czt.append(_rmse(_errors("czt", data, ONE_HZ_GRID)))
+        hier.append(_rmse(_errors("hierarchical", data, GRID_1HZ, step_hz=ex.REFINE_STEP_HZ)))
+        czt.append(_rmse(_errors("czt", data, GRID_1HZ)))
         crb = _crb(n, snr)
         # each point matches its own prediction: bound noise plus rounding to the grid
         lo, hi = _quantised_interval(crb, ex.REFINE_STEP_HZ, r)
         assert lo <= hier[-1] <= hi, (axis, v, hier[-1], lo, hi)
-        lo, hi = _quantised_interval(crb, ONE_HZ_GRID.df, r)
+        lo, hi = _quantised_interval(crb, GRID_1HZ.df, r)
         assert lo <= czt[-1] <= hi, (axis, v, czt[-1], lo, hi)
 
 
@@ -169,7 +166,7 @@ def test_zero_padded_fft_rmse_is_the_bound_plus_rounding_to_the_grid():
     data = _realisations(RUNS, SIGNAL_LEN, 20.0, "rx", 3)
     rm = _rmse(_errors("fft-zeropad", data))
     sigma = _crb(SIGNAL_LEN, 20.0)
-    lo, hi = _quantised_interval(sigma, ONE_HZ_GRID.df, RUNS)
+    lo, hi = _quantised_interval(sigma, GRID_1HZ.df, RUNS)
     # variance bound^2 + df^2 / 12
     assert lo <= rm <= hi
 
@@ -235,7 +232,7 @@ def test_quantisation_floor(method):
 
 def test_outlier_fraction_follows_the_rice_rayleigh_model():
     n, r = 1000, 200
-    g = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 10.0)
+    g = GRID_10HZ
     bin_hz = SAMPLE_RATE_HZ / n
     n_bins = (g.f_max - g.f_min) / bin_hz  # independent periodogram bins in the search band
     snrs = list(range(-35, 6, 3))

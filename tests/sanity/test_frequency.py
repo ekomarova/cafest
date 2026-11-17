@@ -7,11 +7,13 @@ import numpy as np
 import pytest
 from sanity_common import (
     ALL_METHODS,
+    GRID_100HZ,
     GRID_METHODS,
     HIERARCHICAL_METHODS,
     PARABOLA_ON_GRID_METHODS,
     PSEUDO_SPECTRUM_METHODS,
     SAMPLE_RATE_HZ,
+    SIGNED_GRID_10HZ,
     UNPADDED_METHODS,
     MethodConfig,
     assert_node,
@@ -28,23 +30,21 @@ from reference.direct import caf_direct
 # A noiseless tone exactly on a node of the grid and of the unpadded bins: the estimate must be that node.
 
 NODE_TEST_LEN = 3000
-NODE_TEST_GRID = GridSpec(SAMPLE_RATE_HZ, -10e3, 10e3, 10.0)
 
 
 @pytest.mark.parametrize("shift", [0.0, 200.0, 1000.0, 5000.0, 9000.0])
 @pytest.mark.parametrize("method", ALL_METHODS, ids=repr)
 def test_shift_on_node(method, shift):
     s1, s2 = pair("msk", NODE_TEST_LEN, shift=shift, snr_db=snr_for(method), seed=fixed_seed(3, int(shift)))
-    r = run(method, s1, s2, NODE_TEST_GRID)
+    r = run(method, s1, s2, SIGNED_GRID_10HZ)
     # every shift is a node of the 10 Hz grid and of the 200 Hz bins
-    assert_node(method, r, s1, s2, shift, NODE_TEST_GRID.f_max)
+    assert_node(method, r, s1, s2, shift, SIGNED_GRID_10HZ.f_max)
 
 
 # A noiseless tone between nodes (N = 500, offsets -0.45 .. 0.45 bin).
 
 BETWEEN_LEN = 500
 BETWEEN_BIN_HZ = SAMPLE_RATE_HZ / BETWEEN_LEN
-BETWEEN_GRID = GridSpec(SAMPLE_RATE_HZ, 0.0, 10e3, 100.0)
 OFFSETS_IN_BINS = np.round(np.arange(-0.45, 0.4501, 0.05), 2)
 BLOCK_DECIM_D4 = MethodConfig("block-decim-d4", "block-decim", "grid", {"d": 4})  # 500 is not a multiple of 8
 GRID_METHODS_BETWEEN = [method for method in GRID_METHODS if method.id != "block-decim-d8"] + [BLOCK_DECIM_D4]
@@ -58,7 +58,7 @@ def _est_curve(method, tag):
     out = []
     for i, f0 in enumerate(_shifts()):
         s1, s2 = pair("msk", BETWEEN_LEN, shift=f0, snr_db=snr_for(method), seed=fixed_seed(4, i))
-        out.append(run(method, s1, s2, BETWEEN_GRID, **({"k": 1} if method.id == "fft-unpadded" else {})).f_hat)
+        out.append(run(method, s1, s2, GRID_100HZ, **({"k": 1} if method.id == "fft-unpadded" else {})).f_hat)
     f = np.array(out)
     return f
 
@@ -71,8 +71,8 @@ def _nearest_node(g: GridSpec, f: float) -> float:
 def test_between_nodes_grid_methods_return_the_nearest_node(method):
     f = _est_curve(method, "grid")
     # |A(f)| is a Dirichlet kernel centred on the tone and df is far below the bin: the nearest node is the largest
-    nearest = np.array([_nearest_node(BETWEEN_GRID, s) for s in _shifts()])
-    assert np.max(np.abs(f - nearest)) <= ex.EPS * BETWEEN_GRID.f_max
+    nearest = np.array([_nearest_node(GRID_100HZ, s) for s in _shifts()])
+    assert np.max(np.abs(f - nearest)) <= ex.EPS * GRID_100HZ.f_max
 
 
 def _bins(delta, n):
@@ -85,7 +85,7 @@ def test_fft_unpadded_between_nodes_returns_the_nearest_bin():
     method = UNPADDED_METHODS[0]
     f = _est_curve(method, "unpadded")
     nearest = np.array([round(s / BETWEEN_BIN_HZ) * BETWEEN_BIN_HZ for s in _shifts()])
-    assert np.max(np.abs(f - nearest)) <= ex.EPS * BETWEEN_GRID.f_max
+    assert np.max(np.abs(f - nearest)) <= ex.EPS * GRID_100HZ.f_max
 
 
 @pytest.mark.parametrize("method", UNPADDED_METHODS[1:], ids=repr)
@@ -121,33 +121,32 @@ def test_parabola_on_fine_grid_equals_independent_parabola(method):
     f0 = np.array(_shifts())
     exp, bound = [], []
     for x in f0:
-        j = np.round(x / BETWEEN_GRID.df) * BETWEEN_GRID.df
-        nodes = j + BETWEEN_GRID.df * np.array([-1.0, 0.0, 1.0])
+        j = np.round(x / GRID_100HZ.df) * GRID_100HZ.df
+        nodes = j + GRID_100HZ.df * np.array([-1.0, 0.0, 1.0])
         # |A| of the tone at the three nodes, by the direct sum
         y = [abs(np.sum(np.exp(2j * np.pi * (x - fn) * np.arange(BETWEEN_LEN) / SAMPLE_RATE_HZ))) for fn in nodes]
-        exp.append(j + ex.three_bin_offsets(*y, BETWEEN_LEN)["parabolic-interp"] * BETWEEN_GRID.df)
+        exp.append(j + ex.three_bin_offsets(*y, BETWEEN_LEN)["parabolic-interp"] * GRID_100HZ.df)
         bound.append(
-            2 * BETWEEN_GRID.df * ex.offset_error_bounds(*y, BETWEEN_LEN)["parabolic-interp"]
-            + ex.EPS * BETWEEN_GRID.f_max
+            2 * GRID_100HZ.df * ex.offset_error_bounds(*y, BETWEEN_LEN)["parabolic-interp"] + ex.EPS * GRID_100HZ.f_max
         )
     assert np.all(np.abs(f - np.array(exp)) <= np.array(bound))
     # interpolation must beat the plain grid (half a step)
-    assert np.max(np.abs(np.array(exp) - f0)) < BETWEEN_GRID.df / 2
+    assert np.max(np.abs(np.array(exp) - f0)) < GRID_100HZ.df / 2
 
 
 @pytest.mark.parametrize("method", HIERARCHICAL_METHODS, ids=repr)
 def test_between_nodes_hierarchical(method):
     f = _est_curve(method, "hierarchical")
     # the nearest fine node is at most half a step away
-    assert np.max(np.abs(f - np.array(_shifts()))) <= ex.REFINE_STEP_HZ / 2 + ex.EPS * BETWEEN_GRID.f_max
+    assert np.max(np.abs(f - np.array(_shifts()))) <= ex.REFINE_STEP_HZ / 2 + ex.EPS * GRID_100HZ.f_max
 
 
 @pytest.mark.parametrize("method", PSEUDO_SPECTRUM_METHODS, ids=repr)
 def test_between_nodes_pseudo_spectrum_methods(method):
     for i, f0 in enumerate(_shifts()):
         s1, s2 = pair("msk", BETWEEN_LEN, shift=f0, snr_db=snr_for(method), seed=fixed_seed(4, i))
-        r = run(method, s1, s2, BETWEEN_GRID)
-        assert_node(method, r, s1, s2, f0, BETWEEN_GRID.f_max)
+        r = run(method, s1, s2, GRID_100HZ)
+        assert_node(method, r, s1, s2, f0, GRID_100HZ.f_max)
 
 
 # Delay and shift together in mode B (fs = 250 kHz, delay of 8 bits, shift on and between bins).
