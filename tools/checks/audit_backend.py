@@ -1,4 +1,4 @@
-"""Backend audit: numerical primitives only through core/backend.py; C++ stays elementwise and platform-neutral.
+"""Backend audit: numerical primitives only through core/backend.py.
 
 Rules (run: python tools/checks/audit_backend.py; also run by tests/test_backend_audit.py):
   Python (src/cafest except core/backend.py, and bench/ if present):
@@ -6,11 +6,7 @@ Rules (run: python tools/checks/audit_backend.py; also run by tests/test_backend
     `np.fft.x`);
     * no `@` / `@=` operator and no numpy matmul/dot/vdot/inner/tensordot/einsum/convolve/correlate;
     * no import of `legacy` (local-only reference code) or `reference` (test-only).
-  C++ (src/cpp, comments stripped):
-    * only pybind11 and standard-library includes (no Eigen, FFTW, BLAS/LAPACK, Accelerate, CUDA);
-    * no identifiers fft/dft/svd/lapack/blas/gemm (no home-grown transforms or decompositions);
-    * no platform macros (__APPLE__, __linux__, _WIN32, TARGET_OS_*, __arm64__ ...). NDEBUG is allowed.
-  Build: CMakeLists.txt / CMakePresets.json / pyproject.toml mention neither CUDA/GPU nor legacy.
+  Build: pyproject.toml mentions neither CUDA/GPU nor legacy.
 """
 
 from __future__ import annotations
@@ -22,11 +18,6 @@ from pathlib import Path
 
 FORBIDDEN_NUMPY_FUNCS = {"matmul", "dot", "vdot", "inner", "tensordot", "einsum", "convolve", "correlate"}
 FORBIDDEN_NUMPY_PREFIXES = ("numpy.linalg", "numpy.fft")
-STD_HEADER = re.compile(r"^(c?[a-z_0-9]+)$")  # <vector>, <cmath>, <complex>: no dot, no slash
-CPP_BAD_IDENT = re.compile(r"\b\w*(fft|dft|svd|lapack|blas|gemm)\w*\b", re.IGNORECASE)
-CPP_PLATFORM = re.compile(
-    r"(__APPLE__|__linux__|_WIN32|__WIN32|TARGET_OS_|__arm64__|__aarch64__|__MACH__|__unix__|_MSC_VER)"
-)
 
 
 class _Visitor(ast.NodeVisitor):
@@ -100,37 +91,9 @@ def audit_python(root: Path) -> list[str]:
     return out
 
 
-def _strip_cpp_comments(text: str) -> str:
-    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
-    return re.sub(r"//[^\n]*", "", text)
-
-
-def audit_cpp(root: Path) -> list[str]:
-    out: list[str] = []
-    for p in sorted((root / "src" / "cpp").glob("*")):
-        if p.suffix not in (".cpp", ".h", ".hpp", ".cc"):
-            continue
-        for ln, line in enumerate(_strip_cpp_comments(p.read_text()).splitlines(), 1):
-            m = re.match(r"\s*#\s*include\s*[<\"]([^>\"]+)[>\"]", line)
-            if m:
-                h = m.group(1)
-                if not (h.startswith("pybind11/") or STD_HEADER.match(h)):
-                    out.append(f"{p.relative_to(root)}:{ln}: include {h!r} is not pybind11 / standard library")
-                continue
-            if CPP_PLATFORM.search(line):
-                out.append(f"{p.relative_to(root)}:{ln}: platform macro: {line.strip()}")
-            m = CPP_BAD_IDENT.search(line)
-            if m:
-                out.append(
-                    f"{p.relative_to(root)}:{ln}: forbidden identifier {m.group(0)!r} "
-                    "(no transforms / decompositions in C++)"
-                )
-    return out
-
-
 def audit_build(root: Path) -> list[str]:
     out: list[str] = []
-    for name in ("CMakeLists.txt", "CMakePresets.json", "pyproject.toml"):
+    for name in ("pyproject.toml",):
         f = root / name
         if f.exists():
             for ln, line in enumerate(f.read_text().splitlines(), 1):
@@ -140,7 +103,7 @@ def audit_build(root: Path) -> list[str]:
 
 
 def audit_all(root: Path) -> list[str]:
-    return audit_python(root) + audit_cpp(root) + audit_build(root)
+    return audit_python(root) + audit_build(root)
 
 
 if __name__ == "__main__":

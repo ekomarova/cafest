@@ -31,37 +31,32 @@ def valid_slice(nfft: int, m: int) -> slice:
     return slice(m - 1, nfft)
 
 
-def bank_numpy(ref: np.ndarray, freqs: np.ndarray, fs: float, nfft: int | None = None) -> np.ndarray:
-    """NumPy version of the filter bank (kept for profiling and as a cross-check of the C++ kernel)."""
-    m = ref.shape[0]
-    k = np.arange(m, dtype=np.float64)
-    ph = np.fmod(np.outer(freqs, k), fs)
-    g = conj_ref(ref)[None, :] * np.exp(-2j * np.pi * ph / fs)
-    width = m if nfft is None else nfft
-    h = np.zeros((freqs.shape[0], width), dtype=backend.DTYPE)
-    h[:, :m] = g[:, ::-1]
-    return h
-
-
 def bank(
     ref: np.ndarray, freqs: np.ndarray, fs: float, nfft: int | None = None, out: np.ndarray | None = None
 ) -> np.ndarray:
     """Filter bank h_f[j] = conj(ref)[M-1-j] * exp(-2 pi j f (M-1-j) / fs), shape (F, nfft or M), zero padded.
 
-    C++ kernel (stage pre: 1.44x faster than optimised NumPy). The phase is reduced modulo fs before sin/cos.
-    `out` is an optional preallocated (>= F rows, width) C-contiguous complex128 workspace; rows [:F] are filled.
+    The phase f * k is reduced modulo fs before the exponential, so large f * k does not lose precision.
+    `out` is an optional preallocated (>= F rows, width) complex128 workspace; rows [:F] are filled and returned.
+    Raises ValueError when `out` does not fit.
     """
-    from .. import _bank
-
     m = ref.shape[0]
     width = m if nfft is None else nfft
     nf = freqs.shape[0]
+    if width < m:
+        raise ValueError(f"width {width} is smaller than the reference length {m}")
     if out is None:
         out = np.empty((nf, width), dtype=backend.DTYPE)
+    if out.dtype != backend.DTYPE or out.ndim != 2 or out.shape[0] < nf or out.shape[1] != width:
+        raise ValueError(
+            f"out must be complex128 with shape (>= {nf}, {width}), got {out.dtype} with shape {out.shape}"
+        )
     view = out[:nf]
-    _bank.bank_fill(
-        np.ascontiguousarray(conj_ref(ref)), np.ascontiguousarray(freqs, dtype=np.float64), float(fs), width, view
-    )
+    k = np.arange(m, dtype=np.float64)
+    ph = np.fmod(np.outer(freqs, k), fs)
+    g = conj_ref(ref)[None, :] * np.exp(-2j * np.pi * ph / fs)
+    view[:, :m] = g[:, ::-1]
+    view[:, m:] = 0
     return view
 
 

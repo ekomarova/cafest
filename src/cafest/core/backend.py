@@ -69,7 +69,11 @@ counters = Counters()
 
 
 def configure(*, workers: int | None = None) -> None:
-    """Set the FFT worker count; None leaves it unchanged."""
+    """Set the FFT worker count; None leaves it unchanged.
+
+    Only the FFT threads are set here. BLAS threads (Accelerate on macOS) are set through the environment variable
+    VECLIB_MAXIMUM_THREADS before the process starts.
+    """
     if workers is not None:
         config.workers = int(workers)
 

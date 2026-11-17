@@ -1,4 +1,4 @@
-"""Install check for timing runs: cafest must come from site-packages of a regular (non-editable) Release install."""
+"""Install check for timing runs: cafest must come from site-packages of a regular (non-editable) install."""
 
 from __future__ import annotations
 
@@ -14,8 +14,6 @@ if not info["in_site_packages"]:
     problems.append("cafest is not imported from site-packages")
 if info["editable_install"]:
     problems.append("editable install")
-if not info["native_release"]:
-    problems.append("native modules are not a Release build")
 if info["machine"] != "arm64":
     problems.append("not arm64")
 print("install check:", "OK" if not problems else "FAILED: " + "; ".join(problems))

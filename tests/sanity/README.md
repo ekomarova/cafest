@@ -40,7 +40,7 @@ All tests here carry the `sanity` marker automatically (`conftest.py`); slow one
 
 ## Delay tests and the lag window
 
-For delay tests `s2` is made longer than `s1` by `ext` samples on both sides (`sanity_common.pair`, lag window `(0, 2 * ext)`, true lag `delay + ext`). With equal-length signals the plain CAF sum favours small lags because a lag with a longer overlap adds more terms; for strongly oversampled MSK that shifts the maximum by a sample. See "Known behaviours" in `docs/API.md`.
+For delay tests `s2` is made longer than `s1` by `ext` samples on both sides (`sanity_common.pair`, lag window `(0, 2 * ext)`, true lag `delay + ext`). With equal-length signals the plain CAF sum favours small lags because a lag with a longer overlap adds more terms; for strongly oversampled MSK that shifts the maximum by a sample. See "Known limitations" in `docs/OVERVIEW.md`.
 
 ## Measured numbers and snapshots
 
