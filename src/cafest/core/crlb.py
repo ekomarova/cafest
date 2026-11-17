@@ -1,14 +1,11 @@
-"""Cramer-Rao bounds for the frequency shift of a tone in complex Gaussian noise, sigma^2 = E|w|^2.
+"""Cramer-Rao bounds for the frequency of a tone in complex Gaussian noise, sigma^2 = E|w|^2.
 
-Scenario (a): clean known reference, known delay, unknown phase and amplitude:
-    var(omega) = 6 / (SNR N (N^2 - 1)),   SNR = A^2 / sigma^2   [rad^2/sample^2].
-  The constant is 6 for sigma^2 = E|w|^2 (it is 12 if sigma^2 is the variance of one real component).
-Scenario (b): both signals noisy, the signal itself unknown: the same with SNR_det = 1 / (1/SNR1 + 1/SNR2), which gives
-  twice the variance of (a) for equal SNR. The cross-term form uses SNR_eff = 1 / (1/SNR1 + 1/SNR2 + 1/(SNR1 SNR2)),
-  the SNR of the product rx conj(ref); it is a benchmark for the cross-correlation estimator, not a bound.
-The tone bound is the standard one (Rife and Boorstyn 1974, Kay 1993); the cross-term form is not from a primary
-source. All closed forms are checked against a numerical Fisher matrix (reference/crlb_numeric.py) and Monte Carlo
-(tests/test_crlb.py).
+(a) Clean known reference, known delay, unknown phase: var(omega) = 6 / (SNR N (N^2 - 1)) rad^2/sample^2, with
+    SNR = A^2 / sigma^2 (the constant is 12 if sigma^2 is the variance of one real component).
+(b) Both signals noisy, signal unknown: the same with SNR_det = 1 / (1/SNR1 + 1/SNR2), twice the variance for equal SNR.
+The cross-term form, SNR_eff = 1 / (1/SNR1 + 1/SNR2 + 1/(SNR1 SNR2)) (the SNR of rx conj(ref)), is a benchmark for the
+cross-correlation estimator, not a bound, and not from a primary source.
+The closed forms are checked against reference/crlb_numeric.py and Monte Carlo (tests/test_crlb.py).
 """
 
 from __future__ import annotations
