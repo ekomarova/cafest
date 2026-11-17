@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 
 from ..core import backend
-from ..core.api import KNOWN_DELAY, PACKAGE, UNKNOWN_DELAY, Result, Stages, register
+from ..core.api import PACKAGE, Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
 from . import common
@@ -45,8 +45,8 @@ def caf_filterbank_scipy(
 @register(
     "filterbank-scipy",
     PACKAGE,
-    "filter bank (own) + scipy.signal.oaconvolve; known_delay mode = lag 0 (accuracy only)",
-    modes=(KNOWN_DELAY, UNKNOWN_DELAY),
+    "filter bank (own) + scipy.signal.oaconvolve; without lags: lag 0 only (accuracy only)",
+    lag_search=True,
 )
 def filterbank_scipy(
     ref: np.ndarray,
@@ -58,7 +58,7 @@ def filterbank_scipy(
     lags: tuple[int, int] | None = None,
     **_: Any,
 ) -> Result:
-    """Peak of the filter-bank CAF computed with scipy.signal.oaconvolve (known_delay mode: lag 0 only)."""
+    """Peak of the filter-bank CAF computed with scipy.signal.oaconvolve (without lags: lag 0 only)."""
     freqs = grid.freqs()
     if lags is not None:
         caf2d = caf_filterbank_scipy(ref, rx, freqs, grid.fs, lags, mem_budget_mb, stages)

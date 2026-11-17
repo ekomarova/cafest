@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 
 from ..core import backend
-from ..core.api import KNOWN_DELAY, LIBRARY, UNKNOWN_DELAY, Result, Stages, register
+from ..core.api import LIBRARY, Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
 from . import common
@@ -16,8 +16,8 @@ from . import common
 @register(
     "fft-zeropad",
     LIBRARY,
-    "FFT with zero padding to bin spacing df (unknown_delay mode: one nfft = fs/df FFT per lag, naive baseline)",
-    modes=(KNOWN_DELAY, UNKNOWN_DELAY),
+    "FFT with zero padding to bin spacing df (with lags: one nfft = fs/df FFT per lag, naive baseline)",
+    lag_search=True,
 )
 def fft_zeropad(
     ref: np.ndarray,
@@ -29,7 +29,7 @@ def fft_zeropad(
     mem_budget_mb: float = 256.0,
     **_: Any,
 ) -> Result:
-    """Peak of the FFT zero padded to fs/df points (unknown_delay mode: one FFT per lag)."""
+    """Peak of the FFT zero padded to fs/df points (with lags: one FFT per lag)."""
     n = ref.shape[0]
     nfft = grid.nfft
     if n > nfft:

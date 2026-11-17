@@ -4,7 +4,7 @@
 
 ## How it works
 
-Given a reference `ref` and a received signal `rx`, `cafest` evaluates the CAF and takes its maximum. The grid methods compute the CAF at every frequency of the requested grid, so their accuracy is limited by the step `df`. `fft-unpadded` takes the FFT of the product without zero padding: its bins are `fs/N` wide, so it gives only a coarse peak, and it is the starting point of the refiners, which locate the peak between bins. The delay is either known (`known_delay` mode) or searched over a window of lags (`unknown_delay` mode). In `unknown_delay` mode the refiners first find the lag with a coarse `fft-unpadded` search, then refine the frequency at that lag; `parabolic-interp` can instead start from `fft-zeropad` or `czt`, and `hierarchical` ends with a fine `czt` or filter-bank search in a narrow band.
+Given a reference `ref` and a received signal `rx`, `cafest` evaluates the CAF and takes its maximum. The grid methods compute the CAF at every frequency of the requested grid, so their accuracy is limited by the step `df`. `fft-unpadded` takes the FFT of the product without zero padding: its bins are `fs/N` wide, so it gives only a coarse peak, and it is the starting point of the refiners, which locate the peak between bins. The delay is either known or searched over a window of lags (`lags`). With `lags` the refiners first find the lag with a coarse `fft-unpadded` search, then refine the frequency at that lag; `parabolic-interp` can instead start from `fft-zeropad` or `czt`, and `hierarchical` ends with a fine `czt` or filter-bank search in a narrow band.
 
 ## Methods and their sources
 
@@ -42,7 +42,7 @@ The heavy numerical steps (FFT, CZT, convolution, SVD, matrix products) call Sci
 
 Found in the sanity tests (`tests/sanity/`); they matter when choosing parameters and are not defects.
 
-- **Lag bias in `unknown_delay` mode.** The CAF is a plain sum over the overlap, so for short, strongly oversampled signals (MSK, 62.5 samples per bit, N = 2000) the maximum can fall one sample towards lag 0 (a delay of 7 gave 6). PSK2 does not show it, and it disappears when `rx` is long enough that all of `ref` overlaps at every lag.
+- **Lag bias in the lag search.** The CAF is a plain sum over the overlap, so for short, strongly oversampled signals (MSK, 62.5 samples per bit, N = 2000) the maximum can fall one sample towards lag 0 (a delay of 7 gave 6). PSK2 does not show it, and it disappears when `rx` is long enough that all of `ref` overlaps at every lag.
 - **Refiners pick the lag with the unpadded coarse stage.** For MSK with a shift between FFT bins that lag curve is flat and scalloping can move its maximum by up to 2 samples; the grid methods find the lag from the fine grid.
 - **`parabolic-interp`** on an unpadded spectrum is biased by up to 0.234 bin without noise; on a fine grid the bias is negligible.
 - **`three-bin-interp`:** `jacobsen` and `candan` assume a tone that fills the whole frame (error below 5e-6 bin, but about 0.006 bin at 96% coverage and 0.14 bin at 75%); `logparabola` is exact only for a Gaussian peak (bias up to 0.166 bin on a rectangular-window spectrum).

@@ -23,7 +23,7 @@ def parabolic_offset(ym: float, y0: float, yp: float) -> float:
     "parabolic-interp",
     PACKAGE,
     "parabolic interpolation of |A| around the peak of fft-unpadded, fft-zeropad or czt "
-    "(unknown_delay mode: coarse fft-unpadded over lags, then this)",
+    "(with lags: coarse search first)",
     refine=True,
 )
 def parabolic_interp(

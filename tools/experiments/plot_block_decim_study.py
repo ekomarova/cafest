@@ -49,7 +49,7 @@ for ax, key, title, ylab in (
 axes[0].axhline(1.0, color=MUTED, lw=1, ls="--")
 axes[1].legend(frameon=False, labelcolor=INK, fontsize=9, loc="lower left")
 fig.suptitle(
-    "block-decim block decimation: N = 10000, fs = 600 kHz, SNR 10 dB, known_delay mode, R = 300 (dev seeds)",
+    "block-decim block decimation: N = 10000, fs = 600 kHz, SNR 10 dB, known delay, R = 300 (dev seeds)",
     color=INK,
     fontsize=11,
     x=0.01,

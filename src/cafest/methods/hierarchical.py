@@ -19,7 +19,7 @@ from ..core.grid import GridSpec
     "hierarchical",
     PACKAGE,
     "hierarchical: coarse fft-unpadded/parabolic-interp, fine czt/filterbank in a band around the coarse peak "
-    "(unknown_delay mode: coarse fft-unpadded over lags first)",
+    "(with lags: coarse search first)",
     refine=True,
 )
 def hierarchical(

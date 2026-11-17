@@ -22,7 +22,7 @@ from typing import Any
 import numpy as np
 
 from ..core import backend
-from ..core.api import KNOWN_DELAY, PACKAGE, UNKNOWN_DELAY, Result, Stages, register
+from ..core.api import PACKAGE, Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs_2d
 from . import common
@@ -122,7 +122,7 @@ def caf_blockdecim(
     "block-decim",
     PACKAGE,
     "block-decimated CAF with matrix product (Loginov et al. 2013 [1]); d = 1 is the exact CAF",
-    modes=(KNOWN_DELAY, UNKNOWN_DELAY),
+    lag_search=True,
 )
 def block_decim(
     ref: np.ndarray,
@@ -144,11 +144,11 @@ def block_decim(
     Otherwise ValueError is raised. The peak is attenuated by sin(pi f d/fs) / (d sin(pi f/fs)) at the frequency f of
     the tone, so a large `d` suits only small shifts; d = 1 is the exact CAF.
     """
-    unknown_delay = lags is not None
-    caf2d, plan = caf_blockdecim(ref, rx, grid, d, lags if unknown_delay else (0, 0), mem_budget_mb, row_block, stages)
+    search_lags = lags is not None
+    caf2d, plan = caf_blockdecim(ref, rx, grid, d, lags if search_lags else (0, 0), mem_budget_mb, row_block, stages)
     freqs = grid.freqs()
     with stages("post"):
         i, j = argmax_abs_2d(caf2d)
     return Result(
-        float(freqs[j]), float(lags[0] + i) if unknown_delay else None, plan, caf2d if unknown_delay else caf2d[0]
+        float(freqs[j]), float(lags[0] + i) if search_lags else None, plan, caf2d if search_lags else caf2d[0]
     )

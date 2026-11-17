@@ -1,5 +1,5 @@
 """hierarchical, capon-burg (Capon) and music (MUSIC) through the public API: sign convention, accuracy, composition,
-unknown_delay mode."""
+lag search."""
 
 from __future__ import annotations
 
@@ -102,7 +102,7 @@ def test_unknown_delay_finds_delay_and_shift(method):
     rng = np.random.default_rng(5)
     rx += (rng.standard_normal(nx) + 1j * rng.standard_normal(nx)) * np.sqrt(10 ** (-2.0) / 2)
     g = GridSpec(FS, 0.0, 3000.0, 100.0)
-    r = cafest.estimate(method, ref, rx, g, mode="unknown_delay", lags=(0, 100))
+    r = cafest.estimate(method, ref, rx, g, lags=(0, 100))
     assert r.tau_hat == delay and r.diagnostics["two_stage"] is True
     assert abs(r.f_hat - shift) < 3.0
 

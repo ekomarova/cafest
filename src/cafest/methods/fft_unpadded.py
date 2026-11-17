@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 
 from ..core import backend
-from ..core.api import KNOWN_DELAY, LIBRARY, UNKNOWN_DELAY, Result, Stages, register
+from ..core.api import LIBRARY, Result, Stages, register
 from ..core.grid import GridSpec, coarse_freqs
 from ..core.peak import argmax_abs_2d
 from . import common
@@ -50,7 +50,7 @@ def _fft_unpadded_lags(
     stages: Stages,
     mem_budget_mb: float,
 ) -> tuple[np.ndarray, np.ndarray, int]:
-    """unknown_delay mode: unpadded spectra of the K-block sums for every lag; only the in-band bins are stored."""
+    """With lags: unpadded spectra of the K-block sums for every lag; only the in-band bins are stored."""
     m = ref.shape[0]
     n = m // k
     if n < 2:
@@ -76,7 +76,7 @@ def _fft_unpadded_lags(
     "fft-unpadded",
     LIBRARY,
     "FFT without zero padding, K-block summation of the product",
-    modes=(KNOWN_DELAY, UNKNOWN_DELAY),
+    lag_search=True,
 )
 def fft_unpadded(
     ref: np.ndarray,

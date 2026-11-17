@@ -5,7 +5,7 @@ A runnable example is in the [README](../README.md).
 ## `cafest.estimate`
 
 ```
-estimate(method, ref, rx, grid, *, mode="known_delay", lags=None, keep_caf=False, **params) -> Result
+estimate(method, ref, rx, grid, *, lags=None, keep_caf=False, **params) -> Result
 ```
 
 | argument | meaning |
@@ -13,8 +13,7 @@ estimate(method, ref, rx, grid, *, mode="known_delay", lags=None, keep_caf=False
 | `method` | method name, see below (`cafest.list_methods()` returns all) |
 | `ref`, `rx` | reference and received signal, 1-D |
 | `grid` | `GridSpec(fs, f_min, f_max, df)`: sampling rate and frequency grid in Hz, both ends included |
-| `mode` | `"known_delay"`: delay known, `ref` and `rx` have equal length (for a known lag pass `rx[lag:lag + len(ref)]`). `"unknown_delay"`: delay unknown, search over `lags` |
-| `lags` | `unknown_delay` mode: `(lo, hi)`, window of integer lags |
+| `lags` | `None`: the delay is known, `ref` and `rx` have equal length and are aligned (for a known lag pass `rx[lag:lag + len(ref)]`). `(lo, hi)`: the delay is unknown, search the window of integer lags; `rx` may be longer than `ref` |
 | `keep_caf` | keep the computed CAF in `Result.caf` |
 | `**params` | method parameters (below) |
 
@@ -25,28 +24,28 @@ Sign convention: `A(tau, f) = sum_k rx[k + tau] * conj(ref[k]) * exp(-2j*pi*f*k/
 | field | meaning |
 |---|---|
 | `f_hat` | estimated frequency shift, Hz |
-| `tau_hat` | `unknown_delay` mode: lag of the maximum; `known_delay` mode: `None` |
-| `caf` | the CAF if `keep_caf=True`: `(F,)` in `known_delay` mode, `(n_lags, F)` in `unknown_delay` mode; its frequency axis depends on the method |
-| `diagnostics` | service information about the run (stage times, call counts, mode); keys: `help(cafest.Result)` |
+| `tau_hat` | lag of the maximum when `lags` is given, otherwise `None` |
+| `caf` | the CAF if `keep_caf=True`: `(F,)` without `lags`, `(n_lags, F)` with `lags`; its frequency axis depends on the method |
+| `diagnostics` | service information about the run (stage times, call counts); keys: `help(cafest.Result)` |
 
 ## Methods
 
-| name | modes (`known_delay`, `unknown_delay`) | main parameters |
+| name | with `lags` | main parameters |
 |---|---|---|
-| `fft-unpadded` | both | `k`: sum `k` consecutive samples of the product (default 1: none) |
-| `fft-zeropad` | both | needs `fs/df` integer and `f_min` a multiple of `df` |
-| `czt` | both | |
-| `filterbank-overlap-save` | both | `c`: section length factor (default 2) |
-| `filterbank-scipy` | both | |
-| `block-decim` | both | `d`: decimation (default 8, `d=1` is exact); grid rules: `help(cafest.methods.block_decim.block_decim)` |
-| `parabolic-interp` | `known_delay`; `unknown_delay` as two-stage | `base`: `fft-unpadded`, `fft-zeropad` or `czt` |
-| `three-bin-interp` | `known_delay`; `unknown_delay` as two-stage | `variant`: `jacobsen`, `candan`, `logparabola` |
-| `hierarchical` | `known_delay`; `unknown_delay` as two-stage | `coarse`, `fine`, `halfwidth_hz`, `step_hz` |
-| `capon-burg` | `known_delay`; `unknown_delay` as two-stage | `order` or `order_frac` |
-| `capon-sample` | `known_delay`; `unknown_delay` as two-stage | `order` or `order_frac` |
-| `music` | `known_delay`; `unknown_delay` as two-stage | `order`, `q`, `driver` (`svd` or `eigh`) |
+| `fft-unpadded` | searches the window | `k`: sum `k` consecutive samples of the product (default 1: none) |
+| `fft-zeropad` | searches the window | needs `fs/df` integer and `f_min` a multiple of `df` |
+| `czt` | searches the window | |
+| `filterbank-overlap-save` | searches the window | `c`: section length factor (default 2) |
+| `filterbank-scipy` | searches the window | |
+| `block-decim` | searches the window | `d`: decimation (default 8, `d=1` is exact); grid rules: `help(cafest.methods.block_decim.block_decim)` |
+| `parabolic-interp` | two-stage | `base`: `fft-unpadded`, `fft-zeropad` or `czt` |
+| `three-bin-interp` | two-stage | `variant`: `jacobsen`, `candan`, `logparabola` |
+| `hierarchical` | two-stage | `coarse`, `fine`, `halfwidth_hz`, `step_hz` |
+| `capon-burg` | two-stage | `order` or `order_frac` |
+| `capon-sample` | two-stage | `order` or `order_frac` |
+| `music` | two-stage | `order`, `q`, `driver` (`svd` or `eigh`) |
 
-`fft-zeropad`, `czt`, `filterbank-*` and `block-decim` give the CAF on the grid, so their accuracy is limited by `df`. `fft-unpadded` is the coarse spectrum (bins `fs/N` wide) that the refiners start from; the refiners (the last six) locate the peak between bins. Two-stage: in `unknown_delay` mode the method first finds the lag with a coarse `fft-unpadded` search over `lags`, then refines at that lag. What each method does and its known biases: [OVERVIEW.md](OVERVIEW.md).
+`fft-zeropad`, `czt`, `filterbank-*` and `block-decim` give the CAF on the grid, so their accuracy is limited by `df`. `fft-unpadded` is the coarse spectrum (bins `fs/N` wide) that the refiners start from; the refiners (the last six) locate the peak between bins. Two-stage: with `lags` the method first finds the lag with a coarse `fft-unpadded` search over `lags`, then refines at that lag. What each method does and its known biases: [OVERVIEW.md](OVERVIEW.md).
 
 Errors: an unknown method raises `KeyError`; wrong shapes, lags outside `[-(M-1), N-1]` or a grid the method cannot use raise `ValueError`.
 

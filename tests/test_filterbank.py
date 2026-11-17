@@ -98,7 +98,7 @@ def test_lags_out_of_range_rejected():
         fb_overlap_save.caf_filterbank_os(cx(5), cx(10), np.array([0.0]), 600e3, (0, 10))
 
 
-# ---- known_delay mode through the public API
+# ---- known delay through the public API
 GRID = GridSpec(fs=600e3, f_min=0.0, f_max=3000.0, df=100.0)
 
 
@@ -149,7 +149,7 @@ def test_backend_counts_for_filterbank_overlap_save():
     nfft = r.diagnostics["nfft"]
     assert fl[0] == (nfft, 1, "fwd")  # section spectra, once
     assert sum(b for n, b, d in fl if d == "fwd") == 1 + n_f  # + one forward FFT per filter
-    assert sum(b for n, b, d in fl if d == "inv") == n_f  # one inverse per (filter, block); 1 block in known_delay mode
+    assert sum(b for n, b, d in fl if d == "inv") == n_f  # one inverse per (filter, block); 1 block in known delay
 
 
 # ---- mutations: the comparison must FAIL when the algorithm is broken

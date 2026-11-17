@@ -10,7 +10,7 @@ from typing import Any
 import numpy as np
 
 from ..core import backend
-from ..core.api import KNOWN_DELAY, LIBRARY, UNKNOWN_DELAY, Result, Stages, register
+from ..core.api import LIBRARY, Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
 from . import common
@@ -19,8 +19,8 @@ from . import common
 @register(
     "czt",
     LIBRARY,
-    "CZT in the band with step df (Rabiner et al. 1969 [7]; unknown_delay mode: one CZT per lag, strong baseline)",
-    modes=(KNOWN_DELAY, UNKNOWN_DELAY),
+    "CZT in the band with step df (Rabiner et al. 1969 [7]; with lags: one CZT per lag, strong baseline)",
+    lag_search=True,
 )
 def chirp_z(
     ref: np.ndarray,
@@ -32,7 +32,7 @@ def chirp_z(
     mem_budget_mb: float = 256.0,
     **_: Any,
 ) -> Result:
-    """Peak of the chirp z-transform on the grid band (unknown_delay mode: one transform per lag)."""
+    """Peak of the chirp z-transform on the grid band (with lags: one transform per lag)."""
     w = np.exp(-2j * np.pi * grid.df / grid.fs)  # z_m = a * w^{-m}; X_m = sum p[n] z_m^{-n}
     a = np.exp(2j * np.pi * grid.f_min / grid.fs)
     if lags is not None:

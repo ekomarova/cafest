@@ -111,7 +111,7 @@ def _capon_burg(
 @register(
     "capon-burg",
     PACKAGE,
-    "Capon (Burg AR + Musicus formula) around the coarse fft-unpadded peak (unknown_delay: coarse fft-unpadded first)",
+    "Capon (Burg AR + Musicus formula) around the coarse fft-unpadded peak (with lags: coarse search first)",
     refine=True,
 )
 def capon_burg(
@@ -190,7 +190,7 @@ def capon_sample(
 @register(
     "music",
     PACKAGE,
-    "MUSIC refinement around the coarse fft-unpadded peak (unknown_delay: coarse fft-unpadded first)",
+    "MUSIC refinement around the coarse fft-unpadded peak (with lags: coarse search first)",
     refine=True,
 )
 def music(

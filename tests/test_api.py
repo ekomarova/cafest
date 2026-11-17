@@ -13,7 +13,7 @@ from cafest.core.signals import SignalSpec, generate
 
 ROOT = Path(__file__).resolve().parents[1]
 
-COMMON_DIAGNOSTICS = {"backend_counts", "implementation", "input_copied", "mode", "stage_time"}
+COMMON_DIAGNOSTICS = {"backend_counts", "implementation", "input_copied", "stage_time"}
 UNKNOWN_DELAY_DIAGNOSTICS = {"caf_bytes", "lags", "n_lags"}
 STAGE_NAMES = {"pre", "fft", "mid", "post"}
 COUNTER_KEYS = {
@@ -74,7 +74,7 @@ def test_every_method_runs_in_unknown_delay_and_reports_the_diagnostics():
         kw = {"order": 50} if name in ("capon-burg", "capon-sample", "music") else {}
         if name == "block-decim":
             kw = {"d": 4}
-        r = cafest.estimate(name, ref, rx, g, mode="unknown_delay", lags=(0, 30), **kw)
+        r = cafest.estimate(name, ref, rx, g, lags=(0, 30), **kw)
         assert r.tau_hat == delay, name
         assert UNKNOWN_DELAY_DIAGNOSTICS <= set(r.diagnostics), name
 

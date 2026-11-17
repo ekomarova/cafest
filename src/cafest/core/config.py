@@ -57,9 +57,9 @@ class RefineCfg:
 
 @dataclass
 class UnknownDelayCfg:
-    """Settings of the unknown_delay mode: the lag window and the memory budget of the CAF."""
+    """Settings of the lag search (unknown delay): the lag window and the memory budget of the CAF."""
 
-    lag_window: tuple = (-100, 100)  # integer lags [lo, hi] searched in unknown_delay mode
+    lag_window: tuple = (-100, 100)  # integer lags [lo, hi] searched when estimate() gets `lags`
     mem_budget_mb: float = 256.0
 
 

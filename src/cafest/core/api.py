@@ -15,7 +15,6 @@ from . import backend
 from .grid import GridSpec
 
 LIBRARY, PACKAGE = "library", "package"
-KNOWN_DELAY, UNKNOWN_DELAY = "known_delay", "unknown_delay"
 
 
 @dataclass
@@ -23,17 +22,16 @@ class Result:
     """Outcome of one estimate() call.
 
     f_hat: estimated frequency shift of rx relative to ref, Hz (positive when rx is shifted up).
-    tau_hat: lag in samples of the CAF maximum (unknown_delay mode only, otherwise None).
-    caf: CAF on the grid, kept only with keep_caf=True; known_delay: shape (n_freqs,), unknown_delay: (n_lags, n_freqs).
+    tau_hat: lag in samples of the CAF maximum (only when estimate() got `lags`, otherwise None).
+    caf: CAF on the grid, kept only with keep_caf=True; shape (n_freqs,), or (n_lags, n_freqs) with `lags`.
     diagnostics: run information used to compare methods. Always present:
       implementation: "library" (plain library call) or "package" (algorithm written in this package);
-      mode: "known_delay" or "unknown_delay";
       input_copied: True if the inputs had to be converted to C-contiguous complex128;
       stage_time: seconds spent in "pre", "fft", "mid" and "post";
       backend_counts: number of backend calls (fft_calls, fft_lengths, czt_calls, oaconv_calls, svd_calls, eigh_calls,
         solve_calls, matmul_calls); fft_lengths holds (length, batch, "fwd" or "inv").
-    The unknown_delay mode adds lags, n_lags and caf_bytes. Two-stage methods add two_stage, coarse_f_hat and
-    coarse_tau. Each method may add its own keys.
+    With `lags`, also lags, n_lags and caf_bytes. Two-stage methods add two_stage, coarse_f_hat and coarse_tau. Each
+    method may add its own keys.
     """
 
     f_hat: float
@@ -50,8 +48,8 @@ class MethodInfo:
     fn: Callable
     implementation: str  # LIBRARY or PACKAGE
     description: str
-    modes: tuple = (KNOWN_DELAY,)  # UNKNOWN_DELAY: fn accepts lags=(lo, hi) and searches the lag window itself
-    # True: in unknown_delay mode a coarse fft-unpadded search finds the lag, then this method runs at that lag
+    lag_search: bool = False  # True: fn accepts lags=(lo, hi) and searches the lag window itself
+    # True: with lags, a coarse fft-unpadded search finds the lag, then this method runs at that lag
     refine: bool = False
 
 
@@ -59,14 +57,14 @@ _REGISTRY: dict[str, MethodInfo] = {}
 
 
 def register(
-    name: str, implementation: str, description: str, modes: tuple = (KNOWN_DELAY,), refine: bool = False
+    name: str, implementation: str, description: str, lag_search: bool = False, refine: bool = False
 ) -> Callable[[Callable], Callable]:
     """Decorator that registers a method function under `name`; a repeated name raises ValueError."""
 
     def decorator(fn: Callable) -> Callable:
         if name in _REGISTRY:
             raise ValueError(f"method {name!r} registered twice")
-        _REGISTRY[name] = MethodInfo(name, fn, implementation, description, tuple(modes), refine)
+        _REGISTRY[name] = MethodInfo(name, fn, implementation, description, lag_search, refine)
         return fn
 
     return decorator
@@ -111,7 +109,6 @@ def estimate(
     rx: ArrayLike,
     grid: GridSpec,
     *,
-    mode: str = KNOWN_DELAY,
     lags: tuple | None = None,
     keep_caf: bool = False,
     **params: Any,
@@ -121,17 +118,14 @@ def estimate(
     Convention: CAF(lag, f) = sum_k rx[k + lag] * conj(ref[k]) * exp(-2j*pi*f*k/fs), so a positive shift gives a
     positive f_hat. The frequency grid is `grid`, ends included, in Hz.
 
-    mode "known_delay": the delay is known; `ref` and `rx` have equal length and are already aligned.
-    mode "unknown_delay": the delay is unknown; `lags=(lo, hi)` is the window of integer lags to search, with rx
-    zero-extended outside its length, and `rx` may be longer than `ref`. The result carries tau_hat, the lag of the
-    maximum.
+    Without `lags` the delay is known: `ref` and `rx` have equal length and are already aligned.
+    With `lags=(lo, hi)` the delay is unknown: the window of integer lags to search, with rx zero-extended outside its
+    length; `rx` may be longer than `ref`. The result then carries tau_hat, the lag of the maximum.
 
-    Raises KeyError for an unknown method and ValueError for invalid signals, mode or lags.
+    Raises KeyError for an unknown method and ValueError for invalid signals or lags.
     """
     if method not in _REGISTRY:
         raise KeyError(f"unknown method {method!r}; known: {sorted(_REGISTRY)}")
-    if mode not in (KNOWN_DELAY, UNKNOWN_DELAY):
-        raise ValueError(f"mode must be {KNOWN_DELAY!r} or {UNKNOWN_DELAY!r}, got {mode!r}")
     info = _REGISTRY[method]
     input_copied = any(
         not (isinstance(x, np.ndarray) and x.dtype == backend.DTYPE and x.flags.c_contiguous) for x in (ref, rx)
@@ -142,22 +136,16 @@ def estimate(
         raise ValueError(f"ref and rx must be 1-D, got shapes {ref.shape} and {rx.shape}")
     backend.reset_counters()
     stages = Stages()
-    if mode == KNOWN_DELAY:
+    if lags is None:
         if ref.shape != rx.shape:
-            raise ValueError(
-                f"mode {KNOWN_DELAY!r} needs ref and rx of equal length, got {ref.shape[0]} and {rx.shape[0]}"
-            )
+            raise ValueError(f"without lags ref and rx must have equal length, got {ref.shape[0]} and {rx.shape[0]}")
         result = info.fn(ref, rx, grid, stages=stages, **params)
     else:
-        if lags is None:
-            raise ValueError(
-                f"mode {UNKNOWN_DELAY!r} needs an explicit lag window lags=(lo, hi) (set it in the experiment config)"
-            )
         n_ref, n_rx = ref.shape[0], rx.shape[0]
         lag_lo, lag_hi = int(lags[0]), int(lags[1])
         if not (-(n_ref - 1) <= lag_lo <= lag_hi <= n_rx - 1):
             raise ValueError(f"lags {(lag_lo, lag_hi)} outside [{-(n_ref - 1)}, {n_rx - 1}]")
-        if UNKNOWN_DELAY in info.modes:
+        if info.lag_search:
             result = info.fn(ref, rx, grid, stages=stages, lags=(lag_lo, lag_hi), **params)
         elif info.refine:
             coarse_params = {"k": params["k"]} if "k" in params else {}
@@ -168,7 +156,7 @@ def estimate(
             result.diagnostics.update(coarse_f_hat=coarse.f_hat, coarse_tau=coarse_lag, two_stage=True)
             result.caf = coarse.caf
         else:
-            raise NotImplementedError(f"method {method!r} has no mode {UNKNOWN_DELAY!r}")
+            raise NotImplementedError(f"method {method!r} does not support lags")
         result.diagnostics.update(
             lags=(lag_lo, lag_hi),
             n_lags=lag_hi - lag_lo + 1,
@@ -178,7 +166,6 @@ def estimate(
         implementation=info.implementation,
         stage_time=dict(stages.t),
         backend_counts=backend.counters.snapshot(),
-        mode=mode,
         input_copied=input_copied,
     )
     if not keep_caf:
