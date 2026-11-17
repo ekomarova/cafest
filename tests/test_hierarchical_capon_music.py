@@ -1,5 +1,5 @@
 """hierarchical, capon-burg (Capon) and music (MUSIC) through the public API: sign convention, accuracy, composition,
-mode B."""
+unknown_delay mode."""
 
 from __future__ import annotations
 
@@ -92,7 +92,7 @@ def test_music_svd_and_eigh_drivers_agree_through_the_api():
 
 
 @pytest.mark.parametrize("method", ["hierarchical", "capon-sample", "music"])
-def test_mode_b_finds_delay_and_shift(method):
+def test_unknown_delay_finds_delay_and_shift(method):
     m, delay, shift = 2000, 37, 1234.4
     ref = generate(SignalSpec(n=m), seed=3).ref_clean
     nx = delay + m + 60
@@ -102,7 +102,7 @@ def test_mode_b_finds_delay_and_shift(method):
     rng = np.random.default_rng(5)
     rx += (rng.standard_normal(nx) + 1j * rng.standard_normal(nx)) * np.sqrt(10 ** (-2.0) / 2)
     g = GridSpec(FS, 0.0, 3000.0, 100.0)
-    r = cafest.estimate(method, ref, rx, g, mode="B", lags=(0, 100))
+    r = cafest.estimate(method, ref, rx, g, mode="unknown_delay", lags=(0, 100))
     assert r.tau_hat == delay and r.diagnostics["two_stage"] is True
     assert abs(r.f_hat - shift) < 3.0
 

@@ -22,7 +22,7 @@ from typing import Any
 import numpy as np
 
 from ..core import backend
-from ..core.api import PACKAGE, Result, Stages, register
+from ..core.api import KNOWN_DELAY, PACKAGE, UNKNOWN_DELAY, Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs_2d
 from . import common
@@ -122,11 +122,11 @@ def caf_blockdecim(
     "block-decim",
     PACKAGE,
     "block-decimated CAF with matrix product (Loginov et al. 2013 [1]); d = 1 is the exact CAF",
-    modes=("A", "B"),
+    modes=(KNOWN_DELAY, UNKNOWN_DELAY),
 )
 def block_decim(
-    s1: np.ndarray,
-    s2: np.ndarray,
+    ref: np.ndarray,
+    rx: np.ndarray,
     grid: GridSpec,
     *,
     stages: Stages,
@@ -136,17 +136,19 @@ def block_decim(
     row_block: int | None = None,
     **_: Any,
 ) -> Result:
-    """Peak of the block-decimated CAF; mode A is the lag-0 row, mode B (lags given) searches the lag window.
+    """Peak of the block-decimated CAF: the lag-0 row, or with `lags` a search over the lag window.
 
     With decimation `d` the FFT of the block sums has L' = fs/(d*df) points, so the grid must satisfy:
-    fs/(d*df) is an integer (not fs/df); fs/(d*df) >= floor(len(s1)/d), i.e. df is not coarser than the decimated
+    fs/(d*df) is an integer (not fs/df); fs/(d*df) >= floor(len(ref)/d), i.e. df is not coarser than the decimated
     resolution; f_min is a multiple of df; the whole band lies inside [-fs/(2d), fs/(2d)] (aliasing after decimation).
     Otherwise ValueError is raised. The peak is attenuated by sin(pi f d/fs) / (d sin(pi f/fs)) at the frequency f of
     the tone, so a large `d` suits only small shifts; d = 1 is the exact CAF.
     """
-    mode_b = lags is not None
-    caf2d, plan = caf_blockdecim(s1, s2, grid, d, lags if mode_b else (0, 0), mem_budget_mb, row_block, stages)
+    unknown_delay = lags is not None
+    caf2d, plan = caf_blockdecim(ref, rx, grid, d, lags if unknown_delay else (0, 0), mem_budget_mb, row_block, stages)
     freqs = grid.freqs()
     with stages("post"):
         i, j = argmax_abs_2d(caf2d)
-    return Result(float(freqs[j]), float(lags[0] + i) if mode_b else None, plan, caf2d if mode_b else caf2d[0])
+    return Result(
+        float(freqs[j]), float(lags[0] + i) if unknown_delay else None, plan, caf2d if unknown_delay else caf2d[0]
+    )

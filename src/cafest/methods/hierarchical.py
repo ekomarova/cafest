@@ -19,12 +19,12 @@ from ..core.grid import GridSpec
     "hierarchical",
     PACKAGE,
     "hierarchical: coarse fft-unpadded/parabolic-interp, fine czt/filterbank in a band around the coarse peak "
-    "(mode B: coarse fft-unpadded over lags first)",
+    "(unknown_delay mode: coarse fft-unpadded over lags first)",
     refine=True,
 )
 def hierarchical(
-    s1: np.ndarray,
-    s2: np.ndarray,
+    ref: np.ndarray,
+    rx: np.ndarray,
     grid: GridSpec,
     *,
     stages: Stages,
@@ -40,9 +40,9 @@ def hierarchical(
     """Coarse estimate, then the `fine` method on a band of +-w Hz around it with step step_hz."""
     reg = methods()
     if coarse == "fft-unpadded":
-        cres = reg["fft-unpadded"].fn(s1, s2, grid, stages=stages, k=k)
+        cres = reg["fft-unpadded"].fn(ref, rx, grid, stages=stages, k=k)
     elif coarse == "parabolic-interp":
-        cres = reg["parabolic-interp"].fn(s1, s2, grid, stages=stages, base="fft-unpadded", k=k)
+        cres = reg["parabolic-interp"].fn(ref, rx, grid, stages=stages, base="fft-unpadded", k=k)
     else:
         raise ValueError("coarse must be 'fft-unpadded' or 'parabolic-interp'")
     bin_hz = cres.diagnostics["bin_hz"]
@@ -51,9 +51,9 @@ def hierarchical(
     f_lo = cres.f_hat - npts * step_hz
     fgrid = GridSpec(grid.fs, f_lo, f_lo + 2 * npts * step_hz, step_hz)
     if fine == "czt":
-        fres = reg["czt"].fn(s1, s2, fgrid, stages=stages)
+        fres = reg["czt"].fn(ref, rx, fgrid, stages=stages)
     elif fine in ("filterbank-overlap-save", "filterbank-scipy"):
-        fres = reg[fine].fn(s1, s2, fgrid, stages=stages, **({"c": c} if fine == "filterbank-overlap-save" else {}))
+        fres = reg[fine].fn(ref, rx, fgrid, stages=stages, **({"c": c} if fine == "filterbank-overlap-save" else {}))
     else:
         raise ValueError("fine must be 'czt', 'filterbank-overlap-save' or 'filterbank-scipy'")
     return Result(

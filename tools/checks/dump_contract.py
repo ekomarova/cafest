@@ -28,7 +28,7 @@ def contract() -> dict:
         "stage_names": sorted(Stages().t),
         "counter_keys": sorted(backend.Counters().snapshot()),
         "diagnostics_common_keys": ["backend_counts", "implementation", "input_copied", "mode", "stage_time"],
-        "diagnostics_mode_b_keys": ["caf_bytes", "lags", "n_lags"],
+        "diagnostics_unknown_delay_keys": ["caf_bytes", "lags", "n_lags"],
         "grid_spec_fields": dataclass_fields(GridSpec),
         "signal_spec_fields": dataclass_fields(SignalSpec),
         "config": {
@@ -36,7 +36,7 @@ def contract() -> dict:
             "signal": dataclass_fields(cfg.SignalCfg),
             "grid": dataclass_fields(cfg.GridCfg),
             "refine": dataclass_fields(cfg.RefineCfg),
-            "mode_b": dataclass_fields(cfg.ModeBCfg),
+            "unknown_delay": dataclass_fields(cfg.UnknownDelayCfg),
             "backend": dataclass_fields(cfg.BackendCfg),
             "method": dataclass_fields(cfg.MethodCfg),
         },

@@ -12,10 +12,6 @@
    "name",
    "params"
   ],
-  "mode_b": [
-   "lag_window",
-   "mem_budget_mb"
-  ],
   "refine": [
    "step_hz",
    "halfwidth_hz",
@@ -37,12 +33,16 @@
    "signal",
    "grid",
    "refine",
-   "mode_b",
+   "unknown_delay",
    "backend",
    "methods"
+  ],
+  "unknown_delay": [
+   "lag_window",
+   "mem_budget_mb"
   ]
  },
- "contract_version": "1.0",
+ "contract_version": "2.0",
  "counter_keys": [
   "czt_calls",
   "eigh_calls",
@@ -60,15 +60,15 @@
   "mode",
   "stage_time"
  ],
- "diagnostics_mode_b_keys": [
+ "diagnostics_unknown_delay_keys": [
   "caf_bytes",
   "lags",
   "n_lags"
  ],
  "estimate_parameters": [
   "method",
-  "s1",
-  "s2",
+  "ref",
+  "rx",
   "grid",
   "mode",
   "lags",
@@ -85,90 +85,90 @@
   "block-decim": {
    "implementation": "package",
    "modes": [
-    "A",
-    "B"
+    "known_delay",
+    "unknown_delay"
    ],
    "refine": false
   },
   "capon-burg": {
    "implementation": "package",
    "modes": [
-    "A"
+    "known_delay"
    ],
    "refine": true
   },
   "capon-sample": {
    "implementation": "package",
    "modes": [
-    "A"
+    "known_delay"
    ],
    "refine": true
   },
   "czt": {
    "implementation": "library",
    "modes": [
-    "A",
-    "B"
+    "known_delay",
+    "unknown_delay"
    ],
    "refine": false
   },
   "fft-unpadded": {
    "implementation": "library",
    "modes": [
-    "A",
-    "B"
+    "known_delay",
+    "unknown_delay"
    ],
    "refine": false
   },
   "fft-zeropad": {
    "implementation": "library",
    "modes": [
-    "A",
-    "B"
+    "known_delay",
+    "unknown_delay"
    ],
    "refine": false
   },
   "filterbank-overlap-save": {
    "implementation": "package",
    "modes": [
-    "A",
-    "B"
+    "known_delay",
+    "unknown_delay"
    ],
    "refine": false
   },
   "filterbank-scipy": {
    "implementation": "package",
    "modes": [
-    "A",
-    "B"
+    "known_delay",
+    "unknown_delay"
    ],
    "refine": false
   },
   "hierarchical": {
    "implementation": "package",
    "modes": [
-    "A"
+    "known_delay"
    ],
    "refine": true
   },
   "music": {
    "implementation": "package",
    "modes": [
-    "A"
+    "known_delay"
    ],
    "refine": true
   },
   "parabolic-interp": {
    "implementation": "package",
    "modes": [
-    "A"
+    "known_delay"
    ],
    "refine": true
   },
   "three-bin-interp": {
    "implementation": "package",
    "modes": [
-    "A"
+    "known_delay"
    ],
    "refine": true
   }

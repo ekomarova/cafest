@@ -23,12 +23,12 @@ def parabolic_offset(ym: float, y0: float, yp: float) -> float:
     "parabolic-interp",
     PACKAGE,
     "parabolic interpolation of |A| around the peak of fft-unpadded, fft-zeropad or czt "
-    "(mode B: coarse fft-unpadded over lags, then this)",
+    "(unknown_delay mode: coarse fft-unpadded over lags, then this)",
     refine=True,
 )
 def parabolic_interp(
-    s1: np.ndarray,
-    s2: np.ndarray,
+    ref: np.ndarray,
+    rx: np.ndarray,
     grid: GridSpec,
     *,
     stages: Stages,
@@ -38,7 +38,7 @@ def parabolic_interp(
 ) -> Result:
     """Refine the peak of the `base` method by parabolic interpolation of |A| through the three bins at the peak."""
     if base == "fft-unpadded":
-        spec, f = fft_unpadded_spectrum(s1, s2, grid.fs, int(k), stages)
+        spec, f = fft_unpadded_spectrum(ref, rx, grid.fs, int(k), stages)
         with stages("post"):
             a = np.abs(spec)
             inband = np.flatnonzero((f >= grid.f_min - 1e-9) & (f <= grid.f_max + 1e-9))
@@ -49,7 +49,7 @@ def parabolic_interp(
             f_hat = float(f[j] + d * step)
         return Result(f_hat, None, {"coarse_peak_hz": float(f[j]), "offset_bins": d, "bin_hz": step}, spec[inband])
     if base in ("fft-zeropad", "czt"):
-        res = methods()[base].fn(s1, s2, grid, stages=stages)
+        res = methods()[base].fn(ref, rx, grid, stages=stages)
         with stages("post"):
             a = np.abs(res.caf)
             j = argmax_abs(res.caf)

@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 
 from ..core import backend
-from ..core.api import PACKAGE, Result, Stages, register
+from ..core.api import KNOWN_DELAY, PACKAGE, UNKNOWN_DELAY, Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
 from . import common
@@ -80,12 +80,12 @@ def caf_filterbank_os(
 @register(
     "filterbank-overlap-save",
     PACKAGE,
-    "filter bank + overlap-save convolution; mode A = lag 0 (accuracy only)",
-    modes=("A", "B"),
+    "filter bank + overlap-save convolution; known_delay mode = lag 0 (accuracy only)",
+    modes=(KNOWN_DELAY, UNKNOWN_DELAY),
 )
 def filterbank_overlap_save(
-    s1: np.ndarray,
-    s2: np.ndarray,
+    ref: np.ndarray,
+    rx: np.ndarray,
     grid: GridSpec,
     *,
     stages: Stages,
@@ -95,17 +95,17 @@ def filterbank_overlap_save(
     lags: tuple[int, int] | None = None,
     **_: Any,
 ) -> Result:
-    """Peak of the filter-bank CAF computed by overlap-save convolution (mode A: lag 0 only)."""
+    """Peak of the filter-bank CAF computed by overlap-save convolution (known_delay mode: lag 0 only)."""
     freqs = grid.freqs()
     if lags is not None:
         caf2d, plan = caf_filterbank_os(
-            s1, s2, freqs, grid.fs, lags, c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
+            ref, rx, freqs, grid.fs, lags, c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
         )
         with stages("post"):
             i, j = argmax_abs_2d(caf2d)
         return Result(float(freqs[j]), float(lags[0] + i), plan, caf2d)
     caf2d, plan = caf_filterbank_os(
-        s1, s2, freqs, grid.fs, (0, 0), c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
+        ref, rx, freqs, grid.fs, (0, 0), c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
     )
     with stages("post"):
         caf = caf2d[0]

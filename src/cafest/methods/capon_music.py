@@ -33,9 +33,9 @@ def fine_grid(
     return f_c + step_hz * np.arange(-n, n + 1)
 
 
-def _coarse(s1: np.ndarray, s2: np.ndarray, grid: GridSpec, stages: Stages, k: int) -> tuple[float, float]:
+def _coarse(ref: np.ndarray, rx: np.ndarray, grid: GridSpec, stages: Stages, k: int) -> tuple[float, float]:
     """Coarse fft-unpadded estimate (Hz) and its bin width (Hz)."""
-    res = methods()["fft-unpadded"].fn(s1, s2, grid, stages=stages, k=k)
+    res = methods()["fft-unpadded"].fn(ref, rx, grid, stages=stages, k=k)
     return res.f_hat, res.diagnostics["bin_hz"]
 
 
@@ -65,8 +65,8 @@ def _order(method: str, n: int, order: int | None, order_frac: float | None, cod
 
 def _capon_burg(
     method: str,
-    s1: np.ndarray,
-    s2: np.ndarray,
+    ref: np.ndarray,
+    rx: np.ndarray,
     grid: GridSpec,
     stages: Stages,
     k: int,
@@ -79,11 +79,11 @@ def _capon_burg(
     step_hz: float,
 ) -> Result:
     """Capon refinement shared by capon-burg (acm='burg') and capon-sample (acm='sample')."""
-    n = s1.shape[0]
-    f_c, bin_hz = _coarse(s1, s2, grid, stages, k)
+    n = ref.shape[0]
+    f_c, bin_hz = _coarse(ref, rx, grid, stages, k)
     p = _order(method, n, order, order_frac, code_variant)
     with stages("pre"):
-        x = s2 * np.conj(s1)
+        x = rx * np.conj(ref)
         freqs = fine_grid(grid, f_c, bin_hz, halfwidth_hz, halfwidth_min_bins, step_hz)
     if acm == "sample":
         with stages("fft"):
@@ -111,12 +111,12 @@ def _capon_burg(
 @register(
     "capon-burg",
     PACKAGE,
-    "Capon (Burg AR + Musicus formula) around the coarse fft-unpadded peak (mode B: coarse fft-unpadded over lags)",
+    "Capon (Burg AR + Musicus formula) around the coarse fft-unpadded peak (unknown_delay: coarse fft-unpadded first)",
     refine=True,
 )
 def capon_burg(
-    s1: np.ndarray,
-    s2: np.ndarray,
+    ref: np.ndarray,
+    rx: np.ndarray,
     grid: GridSpec,
     *,
     stages: Stages,
@@ -133,8 +133,8 @@ def capon_burg(
     """Capon pseudo-spectrum from a Burg AR fit on a fine grid around the coarse peak."""
     return _capon_burg(
         "capon-burg",
-        s1,
-        s2,
+        ref,
+        rx,
         grid,
         stages,
         k,
@@ -155,8 +155,8 @@ def capon_burg(
     refine=True,
 )
 def capon_sample(
-    s1: np.ndarray,
-    s2: np.ndarray,
+    ref: np.ndarray,
+    rx: np.ndarray,
     grid: GridSpec,
     *,
     stages: Stages,
@@ -172,8 +172,8 @@ def capon_sample(
     """Capon pseudo-spectrum from the biased sample autocorrelation matrix on a fine grid around the coarse peak."""
     return _capon_burg(
         "capon-sample",
-        s1,
-        s2,
+        ref,
+        rx,
         grid,
         stages,
         k,
@@ -190,12 +190,12 @@ def capon_sample(
 @register(
     "music",
     PACKAGE,
-    "MUSIC refinement around the coarse fft-unpadded peak (mode B: coarse fft-unpadded over lags, then this)",
+    "MUSIC refinement around the coarse fft-unpadded peak (unknown_delay: coarse fft-unpadded first)",
     refine=True,
 )
 def music(
-    s1: np.ndarray,
-    s2: np.ndarray,
+    ref: np.ndarray,
+    rx: np.ndarray,
     grid: GridSpec,
     *,
     stages: Stages,
@@ -212,11 +212,11 @@ def music(
     **_: Any,
 ) -> Result:
     """MUSIC pseudo-spectrum on a fine grid around the coarse peak; nsig fixes the signal dimension, else q decides."""
-    n = s1.shape[0]
-    f_c, bin_hz = _coarse(s1, s2, grid, stages, k)
+    n = ref.shape[0]
+    f_c, bin_hz = _coarse(ref, rx, grid, stages, k)
     p = _order("music", n, order, order_frac, code_variant)
     with stages("pre"):
-        x = s2 * np.conj(s1)
+        x = rx * np.conj(ref)
         freqs = fine_grid(grid, f_c, bin_hz, halfwidth_hz, halfwidth_min_bins, step_hz)
     with stages("fft"):
         r = spectral.acm_sample(x, p)

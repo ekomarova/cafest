@@ -1,4 +1,4 @@
-"""Mode B (lag window) and YAML experiment config."""
+"""unknown_delay mode (lag window) and YAML experiment config."""
 
 from __future__ import annotations
 
@@ -38,13 +38,13 @@ GRID = GridSpec(FS, 0.0, 3000.0, 100.0)
 LAGS = (-30, 260)
 
 
-# ------------------------------------------------------------------ mode B equivalence
-def test_all_modeb_methods_give_the_same_caf_and_match_the_definition():
+# ------------------------------------------------------------------ unknown_delay mode equivalence
+def test_all_unknown_delay_methods_give_the_same_caf_and_match_the_definition():
     m, nx = 60, 150
     ref, rx = cx(m), cx(nx)
     lags = (-(m - 1), nx - 1)  # the full lag range, partial overlaps included
     res = {
-        name: cafest.estimate(name, ref, rx, GRID, mode="B", lags=lags, keep_caf=True, **kw)
+        name: cafest.estimate(name, ref, rx, GRID, mode="unknown_delay", lags=lags, keep_caf=True, **kw)
         for name, kw in (
             ("fft-zeropad", {}),
             ("czt", {}),
@@ -70,21 +70,23 @@ def test_all_modeb_methods_give_the_same_caf_and_match_the_definition():
         ("three-bin-interp", {"variant": "candan"}),
     ],
 )
-def test_modeb_finds_the_delay_and_the_shift(method, kw):
+def test_unknown_delay_finds_the_delay_and_the_shift(method, kw):
     ref, rx = _pair_with_delay()
-    r = cafest.estimate(method, ref, rx, GRID, mode="B", lags=LAGS, **kw)
+    r = cafest.estimate(method, ref, rx, GRID, mode="unknown_delay", lags=LAGS, **kw)
     assert r.tau_hat == 57
     bin_hz = FS / len(ref) if method in ("fft-unpadded", "three-bin-interp") else GRID.df
     assert abs(r.f_hat - 1234.4) < (bin_hz / 2 + 1 if method != "three-bin-interp" else 5.0)
 
 
-def test_modeb_diagnostics_and_memory_metrics():
+def test_unknown_delay_diagnostics_and_memory_metrics():
     ref, rx = _pair_with_delay()
-    r = cafest.estimate("czt", ref, rx, GRID, mode="B", lags=(0, 100), keep_caf=True)
+    r = cafest.estimate("czt", ref, rx, GRID, mode="unknown_delay", lags=(0, 100), keep_caf=True)
     d = r.diagnostics
-    assert d["mode"] == "B" and d["n_lags"] == 101 and d["lags"] == (0, 100)
+    assert d["mode"] == "unknown_delay" and d["n_lags"] == 101 and d["lags"] == (0, 100)
     assert d["caf_bytes"] == 101 * GRID.n_points * 16 == r.caf.nbytes
-    t = cafest.estimate("parabolic-interp", ref, rx, GRID, mode="B", lags=(0, 100), base="fft-zeropad").diagnostics
+    t = cafest.estimate(
+        "parabolic-interp", ref, rx, GRID, mode="unknown_delay", lags=(0, 100), base="fft-zeropad"
+    ).diagnostics
     assert t["two_stage"] is True and t["coarse_tau"] == 57
 
 
@@ -98,37 +100,40 @@ def test_modeb_diagnostics_and_memory_metrics():
         ("fft-unpadded", {"k": 2}),
     ],
 )
-def test_modeb_chunking_does_not_change_values(method, kw):
+def test_unknown_delay_chunking_does_not_change_values(method, kw):
     ref, rx = _pair_with_delay(m=80, delay=20, extra=40)
-    big = cafest.estimate(method, ref, rx, GRID, mode="B", lags=(-10, 60), keep_caf=True, **kw).caf
+    big = cafest.estimate(method, ref, rx, GRID, mode="unknown_delay", lags=(-10, 60), keep_caf=True, **kw).caf
     small = cafest.estimate(
-        method, ref, rx, GRID, mode="B", lags=(-10, 60), keep_caf=True, mem_budget_mb=0.001, **kw
+        method, ref, rx, GRID, mode="unknown_delay", lags=(-10, 60), keep_caf=True, mem_budget_mb=0.001, **kw
     ).caf
     np.testing.assert_allclose(small, big, rtol=1e-11, atol=1e-11 * np.abs(big).max())
 
 
-def test_modeb_window_validation():
+def test_unknown_delay_window_validation():
     ref, rx = _pair_with_delay()
     with pytest.raises(ValueError):
-        cafest.estimate("fft-zeropad", ref, rx, GRID, mode="B")  # no window given
+        cafest.estimate("fft-zeropad", ref, rx, GRID, mode="unknown_delay")  # no window given
     with pytest.raises(ValueError):
-        cafest.estimate("fft-zeropad", ref, rx, GRID, mode="B", lags=(5, 1))
+        cafest.estimate("fft-zeropad", ref, rx, GRID, mode="unknown_delay", lags=(5, 1))
     with pytest.raises(ValueError):
-        cafest.estimate("fft-zeropad", ref, rx, GRID, mode="B", lags=(-len(ref), 0))  # below -(M-1)
+        cafest.estimate("fft-zeropad", ref, rx, GRID, mode="unknown_delay", lags=(-len(ref), 0))  # below -(M-1)
     with pytest.raises(ValueError):
-        cafest.estimate("fft-zeropad", ref, rx, GRID, mode="B", lags=(0, len(rx)))  # above Nx-1
+        cafest.estimate("fft-zeropad", ref, rx, GRID, mode="unknown_delay", lags=(0, len(rx)))  # above Nx-1
     with pytest.raises(ValueError):
         cafest.estimate("fft-zeropad", ref, rx, GRID, mode="X", lags=(0, 1))
+    for old_name in ("A", "B"):  # the former mode names are not accepted
+        with pytest.raises(ValueError, match="known_delay"):
+            cafest.estimate("fft-zeropad", ref, rx, GRID, mode=old_name, lags=(0, 1))
 
 
 def test_mutation_lag_shift_is_detected(monkeypatch):
     ref, rx = cx(40), cx(100)
     exp = np.stack([caf_direct(ref, rx, GRID.freqs(), FS, lag) for lag in range(0, 30)])
-    ok = cafest.estimate("fft-zeropad", ref, rx, GRID, mode="B", lags=(0, 29), keep_caf=True).caf
+    ok = cafest.estimate("fft-zeropad", ref, rx, GRID, mode="unknown_delay", lags=(0, 29), keep_caf=True).caf
     assert np.allclose(ok, exp, rtol=1e-9, atol=1e-9)
     orig = common.lag_products
     monkeypatch.setattr(common, "lag_products", lambda r, x, lg: orig(r, x, (lg[0] + 1, lg[1] + 1)))
-    bad = cafest.estimate("fft-zeropad", ref, rx, GRID, mode="B", lags=(0, 29), keep_caf=True).caf
+    bad = cafest.estimate("fft-zeropad", ref, rx, GRID, mode="unknown_delay", lags=(0, 29), keep_caf=True).caf
     assert not np.allclose(bad, exp, rtol=1e-9, atol=1e-9)
 
 
@@ -136,7 +141,7 @@ def test_mutation_lag_shift_is_detected(monkeypatch):
 def test_default_config_loads_and_round_trips(tmp_path):
     cfg = cfgmod.load_config("configs/default.yaml")
     assert cfg.grid_spec().n_points == 10001 and cfg.signal.fs == 600e3
-    assert [m.name for m in cfg.methods][:2] == ["fft-zeropad", "czt"] and cfg.mode_b.lag_window == (-100, 100)
+    assert [m.name for m in cfg.methods][:2] == ["fft-zeropad", "czt"] and cfg.unknown_delay.lag_window == (-100, 100)
     p = tmp_path / "c.yaml"
     cfgmod.dump_config(cfg, p)
     assert cfgmod.load_config(p).to_dict() == cfg.to_dict()
@@ -159,7 +164,7 @@ def test_config_validation_rejects_bad_input():
     with pytest.raises(ValueError):
         cfgmod.ExperimentConfig.from_dict({"signal": {"nonsense": 1}})
     with pytest.raises(ValueError):
-        cfgmod.ExperimentConfig.from_dict({"mode_b": {"lag_window": [5, 1]}})
+        cfgmod.ExperimentConfig.from_dict({"unknown_delay": {"lag_window": [5, 1]}})
     with pytest.raises(ValueError):
         cfgmod.ExperimentConfig.from_dict({"grid": {"f_min": 0, "f_max": 10, "df": 3.0}})
     with pytest.raises(ValueError):

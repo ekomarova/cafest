@@ -56,10 +56,10 @@ class RefineCfg:
 
 
 @dataclass
-class ModeBCfg:
-    """Settings of mode B (unknown delay): the lag window and the memory budget of the CAF."""
+class UnknownDelayCfg:
+    """Settings of the unknown_delay mode: the lag window and the memory budget of the CAF."""
 
-    lag_window: tuple = (-100, 100)  # integer lags [lo, hi] searched in mode B
+    lag_window: tuple = (-100, 100)  # integer lags [lo, hi] searched in unknown_delay mode
     mem_budget_mb: float = 256.0
 
 
@@ -82,8 +82,8 @@ class MethodCfg:
 class ExperimentConfig:
     """Complete experiment configuration; load_config() reads it from YAML and validates it.
 
-    The YAML keys are the fields of this class and of its section classes (SignalCfg, GridCfg, RefineCfg, ModeBCfg,
-    BackendCfg, MethodCfg); an unknown key raises ValueError.
+    The YAML keys are the fields of this class and of its section classes (SignalCfg, GridCfg, RefineCfg,
+    UnknownDelayCfg, BackendCfg, MethodCfg); an unknown key raises ValueError.
     """
 
     reps: int = 100
@@ -91,7 +91,7 @@ class ExperimentConfig:
     signal: SignalCfg = field(default_factory=SignalCfg)
     grid: GridCfg = field(default_factory=GridCfg)
     refine: RefineCfg = field(default_factory=RefineCfg)
-    mode_b: ModeBCfg = field(default_factory=ModeBCfg)
+    unknown_delay: UnknownDelayCfg = field(default_factory=UnknownDelayCfg)
     backend: BackendCfg = field(default_factory=BackendCfg)
     methods: list = field(default_factory=lambda: [MethodCfg()])
 
@@ -136,11 +136,11 @@ class ExperimentConfig:
             signal=_build(SignalCfg, d.get("signal"), "signal"),
             grid=_build(GridCfg, d.get("grid"), "grid"),
             refine=_build(RefineCfg, d.get("refine"), "refine"),
-            mode_b=_build(ModeBCfg, d.get("mode_b"), "mode_b"),
+            unknown_delay=_build(UnknownDelayCfg, d.get("unknown_delay"), "unknown_delay"),
             backend=_build(BackendCfg, d.get("backend"), "backend"),
             methods=[_build(MethodCfg, m, "methods[]") for m in d.get("methods", [{"name": "fft-zeropad"}])],
         )
-        cfg.mode_b.lag_window = tuple(int(x) for x in cfg.mode_b.lag_window)
+        cfg.unknown_delay.lag_window = tuple(int(x) for x in cfg.unknown_delay.lag_window)
         cfg.validate()
         return cfg
 
@@ -152,9 +152,9 @@ class ExperimentConfig:
             raise ValueError("signal.noisy must be 'rx' or 'both'")
         if self.refine.step_hz <= 0 or self.refine.halfwidth_hz <= 0:
             raise ValueError("refine.step_hz and refine.halfwidth_hz must be positive")
-        lo, hi = self.mode_b.lag_window
+        lo, hi = self.unknown_delay.lag_window
         if lo > hi:
-            raise ValueError("mode_b.lag_window must be [lo, hi] with lo <= hi")
+            raise ValueError("unknown_delay.lag_window must be [lo, hi] with lo <= hi")
         if self.reps < 1 or self.backend.workers < 1:
             raise ValueError("reps and backend.workers must be >= 1")
         _ = self.grid_spec().n_points  # raises if (f_max - f_min)/df is not an integer
@@ -163,7 +163,7 @@ class ExperimentConfig:
         """Plain dict (tuples as lists) that from_dict() reads back."""
         d = asdict(self)
         d["shift_range_hz"] = list(self.shift_range_hz)
-        d["mode_b"]["lag_window"] = list(self.mode_b.lag_window)
+        d["unknown_delay"]["lag_window"] = list(self.unknown_delay.lag_window)
         return d
 
 

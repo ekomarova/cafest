@@ -98,7 +98,7 @@ def test_lags_out_of_range_rejected():
         fb_overlap_save.caf_filterbank_os(cx(5), cx(10), np.array([0.0]), 600e3, (0, 10))
 
 
-# ---- mode A through the public API
+# ---- known_delay mode through the public API
 GRID = GridSpec(fs=600e3, f_min=0.0, f_max=3000.0, df=100.0)
 
 
@@ -107,7 +107,7 @@ def _pair(seed=1, n=300, snr=10.0, **kw):
 
 
 @pytest.mark.parametrize("c", [1, 2, 4, 8])
-def test_filterbank_overlap_save_mode_a_equals_lib_and_definition(c):
+def test_filterbank_overlap_save_known_delay_equals_lib_and_definition(c):
     p = _pair()
     a = cafest.estimate("filterbank-overlap-save", p.ref, p.rx, GRID, keep_caf=True, c=c)
     b = cafest.estimate("filterbank-scipy", p.ref, p.rx, GRID, keep_caf=True)
@@ -149,7 +149,7 @@ def test_backend_counts_for_filterbank_overlap_save():
     nfft = r.diagnostics["nfft"]
     assert fl[0] == (nfft, 1, "fwd")  # section spectra, once
     assert sum(b for n, b, d in fl if d == "fwd") == 1 + n_f  # + one forward FFT per filter
-    assert sum(b for n, b, d in fl if d == "inv") == n_f  # one inverse per (filter, block); 1 block in mode A
+    assert sum(b for n, b, d in fl if d == "inv") == n_f  # one inverse per (filter, block); 1 block in known_delay mode
 
 
 # ---- mutations: the comparison must FAIL when the algorithm is broken

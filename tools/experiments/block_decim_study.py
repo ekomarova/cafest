@@ -1,7 +1,6 @@
 """block-decim: bias and RMSE of the frequency estimate as functions of the decimation d and the shift (dev seeds).
 
-Mode A (delay known), clean reference, SNR 10 dB, N = 10000, fs = 600 kHz, local band +-20 Hz around the shift, step 1
-Hz,
+Mode known_delay, clean reference, SNR 10 dB, N = 10000, fs = 600 kHz, local band +-20 Hz around the shift, step 1 Hz,
 estimate = block-decim grid peak + 3-point parabolic refinement. CRB: scenario (a). Writes
 docs/logs/block_decim_study.csv.
 """

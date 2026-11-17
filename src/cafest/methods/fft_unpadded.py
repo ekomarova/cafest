@@ -13,21 +13,21 @@ from typing import Any
 import numpy as np
 
 from ..core import backend
-from ..core.api import LIBRARY, Result, Stages, register
+from ..core.api import KNOWN_DELAY, LIBRARY, UNKNOWN_DELAY, Result, Stages, register
 from ..core.grid import GridSpec, coarse_freqs
 from ..core.peak import argmax_abs_2d
 from . import common
 
 
 def fft_unpadded_spectrum(
-    s1: np.ndarray, s2: np.ndarray, fs: float, k: int, stages: Stages
+    ref: np.ndarray, rx: np.ndarray, fs: float, k: int, stages: Stages
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Full spectrum of the K-window sums of s2*conj(s1) and its frequency axis (sampling rate fs/K)."""
-    n = s1.shape[0] // k
+    """Full spectrum of the K-window sums of rx*conj(ref) and its frequency axis (sampling rate fs/K)."""
+    n = ref.shape[0] // k
     if n < 2:
         raise ValueError("K too large for the signal length")
     with stages("pre"):
-        p = s2 * np.conj(s1)
+        p = rx * np.conj(ref)
         r = p[: n * k].reshape(n, k).sum(axis=1)  # sum inside each block of K
     with stages("fft"):
         spec = backend.fft(r)  # length n, no zero padding
@@ -42,16 +42,16 @@ def _inband(f: np.ndarray, grid: GridSpec) -> np.ndarray:
 
 
 def _fft_unpadded_lags(
-    s1: np.ndarray,
-    s2: np.ndarray,
+    ref: np.ndarray,
+    rx: np.ndarray,
     grid: GridSpec,
     k: int,
     lags: tuple[int, int],
     stages: Stages,
     mem_budget_mb: float,
 ) -> tuple[np.ndarray, np.ndarray, int]:
-    """Mode B: unpadded spectra of the K-block sums for every lag; only the in-band bins are stored."""
-    m = s1.shape[0]
+    """unknown_delay mode: unpadded spectra of the K-block sums for every lag; only the in-band bins are stored."""
+    m = ref.shape[0]
     n = m // k
     if n < 2:
         raise ValueError("K too large for the signal length")
@@ -63,7 +63,7 @@ def _fft_unpadded_lags(
     for c0 in range(lo, hi + 1, step):
         c1 = min(hi, c0 + step - 1)
         with stages("pre"):
-            p = common.lag_products(s1, s2, (c0, c1))
+            p = common.lag_products(ref, rx, (c0, c1))
             r = p[:, : n * k].reshape(c1 - c0 + 1, n, k).sum(axis=2)
         with stages("fft"):
             spec = backend.fft(r, axis=1)
@@ -72,10 +72,15 @@ def _fft_unpadded_lags(
     return out, f[band], n
 
 
-@register("fft-unpadded", LIBRARY, "FFT without zero padding, K-block summation of the product", modes=("A", "B"))
+@register(
+    "fft-unpadded",
+    LIBRARY,
+    "FFT without zero padding, K-block summation of the product",
+    modes=(KNOWN_DELAY, UNKNOWN_DELAY),
+)
 def fft_unpadded(
-    s1: np.ndarray,
-    s2: np.ndarray,
+    ref: np.ndarray,
+    rx: np.ndarray,
     grid: GridSpec,
     *,
     stages: Stages,
@@ -84,14 +89,14 @@ def fft_unpadded(
     mem_budget_mb: float = 256.0,
     **_: Any,
 ) -> Result:
-    """Peak of the unpadded FFT of the K-block sums; mode A: one spectrum, mode B (lags given): one per lag."""
+    """Peak of the unpadded FFT of the K-block sums: one spectrum, or with `lags` one per lag."""
     k = int(k)
     if lags is not None:
-        caf, fb, n = _fft_unpadded_lags(s1, s2, grid, k, lags, stages, mem_budget_mb)
+        caf, fb, n = _fft_unpadded_lags(ref, rx, grid, k, lags, stages, mem_budget_mb)
         with stages("post"):
             i, j = argmax_abs_2d(caf)
         return Result(float(fb[j]), float(lags[0] + i), {"bin_hz": grid.fs / (k * n), "freqs": fb, "K": k}, caf)
-    spec, f = fft_unpadded_spectrum(s1, s2, grid.fs, k, stages)
+    spec, f = fft_unpadded_spectrum(ref, rx, grid.fs, k, stages)
     with stages("post"):
         inband = _inband(f, grid)
         j = inband[int(np.argmax(np.abs(spec[inband])))]

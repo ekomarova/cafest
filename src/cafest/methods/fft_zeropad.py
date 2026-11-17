@@ -7,7 +7,7 @@ from typing import Any
 import numpy as np
 
 from ..core import backend
-from ..core.api import LIBRARY, Result, Stages, register
+from ..core.api import KNOWN_DELAY, LIBRARY, UNKNOWN_DELAY, Result, Stages, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs, argmax_abs_2d
 from . import common
@@ -16,12 +16,12 @@ from . import common
 @register(
     "fft-zeropad",
     LIBRARY,
-    "FFT with zero padding to bin spacing df (mode B: one nfft = fs/df FFT per lag, naive baseline)",
-    modes=("A", "B"),
+    "FFT with zero padding to bin spacing df (unknown_delay mode: one nfft = fs/df FFT per lag, naive baseline)",
+    modes=(KNOWN_DELAY, UNKNOWN_DELAY),
 )
 def fft_zeropad(
-    s1: np.ndarray,
-    s2: np.ndarray,
+    ref: np.ndarray,
+    rx: np.ndarray,
     grid: GridSpec,
     *,
     stages: Stages,
@@ -29,8 +29,8 @@ def fft_zeropad(
     mem_budget_mb: float = 256.0,
     **_: Any,
 ) -> Result:
-    """Peak of the FFT zero padded to fs/df points (mode B: one FFT per lag)."""
-    n = s1.shape[0]
+    """Peak of the FFT zero padded to fs/df points (unknown_delay mode: one FFT per lag)."""
+    n = ref.shape[0]
     nfft = grid.nfft
     if n > nfft:
         raise ValueError(f"signal length {n} exceeds fs/df = {nfft}: padding cannot reach the requested step")
@@ -42,7 +42,7 @@ def fft_zeropad(
         for c0 in range(lo, hi + 1, step):
             c1 = min(hi, c0 + step - 1)
             with stages("pre"):
-                p = common.lag_products(s1, s2, (c0, c1))
+                p = common.lag_products(ref, rx, (c0, c1))
             with stages("fft"):
                 spec = backend.fft(p, n=nfft, axis=1)
             with stages("post"):
@@ -51,7 +51,7 @@ def fft_zeropad(
             i, j = argmax_abs_2d(caf)
         return Result(float(grid.freqs()[j]), float(lo + i), {"nfft": nfft, "lags_per_chunk": step}, caf)
     with stages("pre"):
-        p = s2 * np.conj(s1)  # A(f) = sum_k s2[k] conj(s1[k]) exp(-j 2 pi f k / fs)
+        p = rx * np.conj(ref)  # A(f) = sum_k rx[k] conj(ref[k]) exp(-j 2 pi f k / fs)
     with stages("fft"):
         spec = backend.fft(p, n=nfft)
     with stages("post"):

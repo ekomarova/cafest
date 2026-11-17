@@ -58,12 +58,12 @@ def _pair():
     return generate(SignalSpec(n=N, snr_db=15.0, shift=1234.4, delay=0.3), seed=2)
 
 
-def _counts(method, mode="A", **kw):
+def _counts(method, mode="known_delay", **kw):
     p = _pair()
-    if mode == "A":
+    if mode == "known_delay":
         r = cafest.estimate(method, p.ref, p.rx, G, **kw)
     else:
-        r = cafest.estimate(method, p.ref, p.rx, G, mode="B", lags=(0, 4), **kw)
+        r = cafest.estimate(method, p.ref, p.rx, G, mode="unknown_delay", lags=(0, 4), **kw)
     return r.diagnostics["backend_counts"], r.diagnostics
 
 
@@ -93,7 +93,7 @@ def _rows(c, direction):
         ("music", {"driver": "eigh"}, dict(fft_calls=3, svd_calls=0, eigh_calls=1, matmul_calls=1)),
     ],
 )
-def test_counts_mode_a(method, kw, expected):
+def test_counts_known_delay(method, kw, expected):
     c, _ = _counts(method, **kw)
     for k, v in expected.items():
         assert c[k] == v, (method, k, c)
@@ -123,15 +123,15 @@ def test_filterbank_scipy_uses_oaconvolve_only():
     assert c["oaconv_calls"] >= 1 and c["fft_calls"] == 0
 
 
-def test_counts_mode_b():
+def test_counts_unknown_delay():
     nlags = 5
-    c, _ = _counts("fft-zeropad", mode="B")
+    c, _ = _counts("fft-zeropad", mode="unknown_delay")
     assert _rows(c, "fwd") == nlags and all(n == G.nfft for n, _, _ in c["fft_lengths"])
-    c, _ = _counts("czt", mode="B")
+    c, _ = _counts("czt", mode="unknown_delay")
     assert c["czt_calls"] >= 1 and c["fft_calls"] == 0
-    c, d = _counts("block-decim", mode="B", d=4)
+    c, d = _counts("block-decim", mode="unknown_delay", d=4)
     assert c["matmul_calls"] >= 4 and _rows(c, "fwd") == nlags  # one product per offset rho, one FFT row per lag
-    c, d = _counts("hierarchical", mode="B")
+    c, d = _counts("hierarchical", mode="unknown_delay")
     assert d["two_stage"] and c["czt_calls"] == 1
 
 

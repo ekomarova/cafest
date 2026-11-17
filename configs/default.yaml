@@ -8,7 +8,7 @@ refine:
   halfwidth_hz: 50.0
   halfwidth_min_bins: 1.0      # half-window = max(50 Hz, 1 coarse bin = fs/N): 60 Hz at N = 10000, 150 Hz at N = 4000 (fs = 600 kHz)
   code_variant_points: 100     # control series "code variant"
-mode_b:
+unknown_delay:
   lag_window: [-100, 100]      # integer lags; memory = lags x freqs x 16 bytes (201 x 10001 = 32 MB)
   mem_budget_mb: 256.0
 backend: {workers: 1}

@@ -48,12 +48,12 @@ def logparabola_offset(rm: complex, r0: complex, rp: complex) -> float:
     "three-bin-interp",
     PACKAGE,
     "three-bin interpolation (Jacobsen / Candan / log-parabola) on the unpadded fft-unpadded spectrum "
-    "(mode B: coarse fft-unpadded over lags, then this)",
+    "(unknown_delay mode: coarse fft-unpadded over lags, then this)",
     refine=True,
 )
 def three_bin_interp(
-    s1: np.ndarray,
-    s2: np.ndarray,
+    ref: np.ndarray,
+    rx: np.ndarray,
     grid: GridSpec,
     *,
     stages: Stages,
@@ -64,7 +64,7 @@ def three_bin_interp(
     """Refine the unpadded fft-unpadded peak with a three-bin formula (variant: jacobsen, candan or logparabola)."""
     if variant not in VARIANTS:
         raise ValueError(f"variant must be one of {VARIANTS}")
-    spec, f = fft_unpadded_spectrum(s1, s2, grid.fs, int(k), stages)
+    spec, f = fft_unpadded_spectrum(ref, rx, grid.fs, int(k), stages)
     n = spec.shape[0]
     with stages("post"):
         a = np.abs(spec)

@@ -9,7 +9,7 @@ from pathlib import Path
 
 # Version of the public interface. A change of the call, the result, the diagnostics keys, the config keys or the
 # method registry bumps it together with tests/contract_v1.json.
-CONTRACT_VERSION = "1.0"
+CONTRACT_VERSION = "2.0"
 
 
 def build_info() -> dict:

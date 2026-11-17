@@ -77,8 +77,8 @@ def test_amplitude_scale_does_not_change_the_estimate(method, a):
 @pytest.mark.parametrize("method", ALL_METHODS, ids=repr)
 def test_swapping_the_signals_flips_delay_and_shift(method):
     s1, s2 = _base(method, delay=37.0, mod="psk2")
-    r = run(method, s1, s2, SIGNED_GRID_10HZ, mode="B", lags=(-60, 60))
-    rs = run(method, s2, s1, SIGNED_GRID_10HZ, mode="B", lags=(-60, 60))
+    r = run(method, s1, s2, SIGNED_GRID_10HZ, mode="unknown_delay", lags=(-60, 60))
+    rs = run(method, s2, s1, SIGNED_GRID_10HZ, mode="unknown_delay", lags=(-60, 60))
     assert r.tau_hat == 37 and rs.tau_hat == -37
     s1, s2 = _base(method)
     f, fs_ = run(method, s1, s2, SIGNED_GRID_10HZ).f_hat, run(method, s2, s1, SIGNED_GRID_10HZ).f_hat
@@ -88,8 +88,8 @@ def test_swapping_the_signals_flips_delay_and_shift(method):
 @pytest.mark.parametrize("method", ALL_METHODS, ids=repr)
 def test_conjugating_both_signals_flips_the_shift_only(method):
     s1, s2 = _base(method, delay=37.0, mod="psk2")
-    r = run(method, s1, s2, SIGNED_GRID_10HZ, mode="B", lags=(-60, 60))
-    rc = run(method, np.conj(s1), np.conj(s2), SIGNED_GRID_10HZ, mode="B", lags=(-60, 60))
+    r = run(method, s1, s2, SIGNED_GRID_10HZ, mode="unknown_delay", lags=(-60, 60))
+    rc = run(method, np.conj(s1), np.conj(s2), SIGNED_GRID_10HZ, mode="unknown_delay", lags=(-60, 60))
     assert rc.tau_hat == r.tau_hat == 37
     s1, s2 = _base(method)
     f, fc = run(method, s1, s2, SIGNED_GRID_10HZ).f_hat, run(method, np.conj(s1), np.conj(s2), SIGNED_GRID_10HZ).f_hat

@@ -46,7 +46,7 @@ def test_registry_contents_and_implementation():
         assert (info.implementation == "library") == (name in library), name
 
 
-def test_every_method_runs_in_mode_a_and_reports_the_frozen_diagnostics():
+def test_every_method_runs_in_known_delay_and_reports_the_frozen_diagnostics():
     p = generate(SignalSpec(n=1000, snr_db=20.0, shift=1234.4, delay=0.3), seed=1)
     g = GridSpec(600e3, 0.0, 3000.0, 100.0)
     frozen = json.loads((ROOT / "tests" / "contract_v1.json").read_text())
@@ -60,7 +60,7 @@ def test_every_method_runs_in_mode_a_and_reports_the_frozen_diagnostics():
         assert r.caf is None and r.tau_hat is None
 
 
-def test_every_method_runs_in_mode_b_and_reports_the_frozen_diagnostics():
+def test_every_method_runs_in_unknown_delay_and_reports_the_frozen_diagnostics():
     m, delay = 600, 12
     ref = generate(SignalSpec(n=m), seed=2).ref_clean
     rx = np.zeros(delay + m + 20, complex)
@@ -72,15 +72,15 @@ def test_every_method_runs_in_mode_b_and_reports_the_frozen_diagnostics():
         kw = {"order": 50} if name in ("capon-burg", "capon-sample", "music") else {}
         if name == "block-decim":
             kw = {"d": 4}
-        r = cafest.estimate(name, ref, rx, g, mode="B", lags=(0, 30), **kw)
+        r = cafest.estimate(name, ref, rx, g, mode="unknown_delay", lags=(0, 30), **kw)
         assert r.tau_hat == delay, name
-        assert set(frozen["diagnostics_mode_b_keys"]) <= set(r.diagnostics), name
+        assert set(frozen["diagnostics_unknown_delay_keys"]) <= set(r.diagnostics), name
 
 
 def test_estimate_signature_is_frozen():
     import inspect
 
-    assert list(inspect.signature(cafest.estimate).parameters)[:4] == ["method", "s1", "s2", "grid"]
+    assert list(inspect.signature(cafest.estimate).parameters)[:4] == ["method", "ref", "rx", "grid"]
 
 
 def test_run_metadata_contains_what_part_2_must_record():
@@ -98,7 +98,7 @@ def test_run_metadata_contains_what_part_2_must_record():
         "series",
     ):
         assert k in md
-    assert md["build"]["machine"] == platform.machine() and md["contract_version"] == "1.0"
+    assert md["build"]["machine"] == platform.machine() and md["contract_version"] == "2.0"
     assert md["backend"]["dtype"] == "complex128"
 
 
