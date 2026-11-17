@@ -34,11 +34,12 @@ It covers the estimation stage: given a reference and a received signal (and, fo
 
 ## Methods
 
-12 methods in two groups:
+12 methods in three groups:
 
 | group | methods |
 |---|---|
-| CAF on a frequency grid | `fft-unpadded`, `fft-zeropad`, `czt`, `filterbank-overlap-save`, `filterbank-scipy`, `block-decim` |
+| CAF on a frequency grid | `fft-zeropad`, `czt`, `filterbank-overlap-save`, `filterbank-scipy`, `block-decim` |
+| coarse spectrum (bins `fs/N` wide, no zero padding) | `fft-unpadded` |
 | refinement of the peak | `parabolic-interp`, `three-bin-interp`, `hierarchical`, `capon-burg`, `capon-sample`, `music` |
 
 Two modes: known delay (mode A) and unknown delay with a search over a window of lags (mode B).

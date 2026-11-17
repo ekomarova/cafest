@@ -58,7 +58,7 @@ Sign convention: `A(tau, f) = sum_k s2[k + tau] * conj(s1[k]) * exp(-2j*pi*f*k/f
 | `capon-sample` | A (B: two-stage) | `order` or `order_frac` |
 | `music` | A (B: two-stage) | `order`, `q`, `driver` (`svd` or `eigh`) |
 
-The first six give the CAF on the grid, so their accuracy is limited by `df`; the others refine the peak between grid nodes. Two-stage: in mode B the method first finds the lag with a coarse `fft-unpadded` search over `lags`, then refines at that lag. What each method does and its known biases: [OVERVIEW.md](OVERVIEW.md).
+`fft-zeropad`, `czt`, `filterbank-*` and `block-decim` give the CAF on the grid, so their accuracy is limited by `df`. `fft-unpadded` is the coarse spectrum (bins `fs/N` wide) that the refiners start from; the refiners (the last six) locate the peak between bins. Two-stage: in mode B the method first finds the lag with a coarse `fft-unpadded` search over `lags`, then refines at that lag. What each method does and its known biases: [OVERVIEW.md](OVERVIEW.md).
 
 Errors: an unknown method raises `KeyError`; wrong shapes, lags outside `[-(M-1), N-1]` or a grid the method cannot use raise `ValueError`.
 

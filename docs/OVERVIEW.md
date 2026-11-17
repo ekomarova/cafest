@@ -4,19 +4,7 @@
 
 ## How it works
 
-Given a reference `ref` and a received signal `rx`, `cafest` evaluates the CAF and takes its maximum. The grid methods compute the CAF at every grid frequency, so their accuracy is limited by the grid step; the refiners find a coarse peak first and then locate it between grid nodes. The delay is either known (mode A) or searched over a window of lags (mode B).
-
-```mermaid
-flowchart LR
-    IN["ref, rx, frequency grid"] --> D{"delay"}
-    D -->|"known (mode A)"| CAF["CAF over frequencies"]
-    D -->|"unknown (mode B)"| WIN["CAF over a window of lags"]
-    WIN --> CAF
-    CAF --> G["peak on the grid:<br/>czt, fft-zeropad, filterbank-*, block-decim"]
-    CAF --> R["peak between nodes:<br/>parabolic-interp, three-bin-interp,<br/>hierarchical, capon-*, music"]
-```
-
-In mode B the refiners first find the lag with a coarse `fft-unpadded` search, then refine the frequency at that lag.
+Given a reference `ref` and a received signal `rx`, `cafest` evaluates the CAF and takes its maximum. The grid methods compute the CAF at every frequency of the requested grid, so their accuracy is limited by the step `df`. `fft-unpadded` takes the FFT of the product without zero padding: its bins are `fs/N` wide, so it gives only a coarse peak, and it is the starting point of the refiners, which locate the peak between bins. The delay is either known (mode A) or searched over a window of lags (mode B). In mode B the refiners first find the lag with a coarse `fft-unpadded` search, then refine the frequency at that lag; `parabolic-interp` can instead start from `fft-zeropad` or `czt`, and `hierarchical` ends with a fine `czt` or filter-bank search in a narrow band.
 
 ## Methods and their sources
 
