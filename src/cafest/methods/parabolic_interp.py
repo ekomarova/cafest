@@ -3,8 +3,6 @@ peak."""
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 
 from ..core.api import PACKAGE, Result, Stages, methods, register
@@ -34,7 +32,6 @@ def parabolic_interp(
     stages: Stages,
     base: str = "fft-unpadded",
     k: int = 1,
-    **_: Any,
 ) -> Result:
     """Refine the peak of the `base` method by parabolic interpolation of |A| through the three bins at the peak."""
     if base == "fft-unpadded":

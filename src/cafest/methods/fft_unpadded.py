@@ -8,8 +8,6 @@ method is the starting point for the refinement methods.
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 
 from ..core import backend
@@ -87,7 +85,6 @@ def fft_unpadded(
     k: int = 1,
     lags: tuple[int, int] | None = None,
     mem_budget_mb: float = 256.0,
-    **_: Any,
 ) -> Result:
     """Peak of the unpadded FFT of the K-block sums: one spectrum, or with `lags` one per lag."""
     k = int(k)

@@ -3,8 +3,6 @@ convolution."""
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 
 from ..core import backend
@@ -56,7 +54,6 @@ def filterbank_scipy(
     stages: Stages,
     mem_budget_mb: float = 256.0,
     lags: tuple[int, int] | None = None,
-    **_: Any,
 ) -> Result:
     """Peak of the filter-bank CAF computed with scipy.signal.oaconvolve (without lags: lag 0 only)."""
     freqs = grid.freqs()

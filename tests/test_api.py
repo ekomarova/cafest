@@ -6,6 +6,7 @@ import platform
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 import cafest
 from cafest import GridSpec
@@ -109,6 +110,14 @@ def test_no_network_access_in_the_package():
         text = f.read_text()
         for b in bad:
             assert f"import {b}" not in text and f"from {b}" not in text, (f, b)
+
+
+def test_unknown_parameter_is_rejected_by_every_method():
+    p = generate(SignalSpec(n=200, snr_db=20.0, shift=1000.0), seed=3)
+    g = GridSpec(600e3, 0.0, 3000.0, 100.0)
+    for name in cafest.list_methods():
+        with pytest.raises(TypeError, match="no_such_parameter"):
+            cafest.estimate(name, p.ref, p.rx, g, no_such_parameter=1)
 
 
 def test_dependencies_are_pinned_in_the_lock_file():

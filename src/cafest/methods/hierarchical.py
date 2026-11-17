@@ -7,8 +7,6 @@ Morozov 2019 [6]), so hierarchical is not presented as a new method.
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 
 from ..core.api import PACKAGE, Result, Stages, methods, register
@@ -35,7 +33,6 @@ def hierarchical(
     halfwidth_min_bins: float = 1.0,
     step_hz: float = 0.01,
     c: int = 2,
-    **_: Any,
 ) -> Result:
     """Coarse estimate, then the `fine` method on a band of +-w Hz around it with step step_hz."""
     reg = methods()

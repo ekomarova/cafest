@@ -13,8 +13,6 @@ No diagonal loading (a pure noise-free tone makes R singular and the solve raise
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 
 from ..core import backend
@@ -128,7 +126,6 @@ def capon_burg(
     halfwidth_hz: float = 50.0,
     halfwidth_min_bins: float = 1.0,
     step_hz: float = 0.01,
-    **_: Any,
 ) -> Result:
     """Capon pseudo-spectrum from a Burg AR fit on a fine grid around the coarse peak."""
     return _capon_burg(
@@ -167,7 +164,6 @@ def capon_sample(
     halfwidth_hz: float = 50.0,
     halfwidth_min_bins: float = 1.0,
     step_hz: float = 0.01,
-    **_: Any,
 ) -> Result:
     """Capon pseudo-spectrum from the biased sample autocorrelation matrix on a fine grid around the coarse peak."""
     return _capon_burg(
@@ -209,7 +205,6 @@ def music(
     halfwidth_hz: float = 50.0,
     halfwidth_min_bins: float = 1.0,
     step_hz: float = 0.01,
-    **_: Any,
 ) -> Result:
     """MUSIC pseudo-spectrum on a fine grid around the coarse peak; nsig fixes the signal dimension, else q decides."""
     n = ref.shape[0]

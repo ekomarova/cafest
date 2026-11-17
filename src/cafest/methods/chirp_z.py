@@ -5,8 +5,6 @@ Reference: Rabiner, Schafer and Rader 1969 [7] (numbered as in docs/OVERVIEW.md)
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 
 from ..core import backend
@@ -30,7 +28,6 @@ def chirp_z(
     stages: Stages,
     lags: tuple[int, int] | None = None,
     mem_budget_mb: float = 256.0,
-    **_: Any,
 ) -> Result:
     """Peak of the chirp z-transform on the grid band (with lags: one transform per lag)."""
     w = np.exp(-2j * np.pi * grid.df / grid.fs)  # z_m = a * w^{-m}; X_m = sum p[n] z_m^{-n}

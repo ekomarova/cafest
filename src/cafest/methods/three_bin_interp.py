@@ -16,8 +16,6 @@ window and an N-point DFT of N samples WITHOUT zero padding, so they are applied
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 
 from ..core.api import PACKAGE, Result, Stages, register
@@ -59,7 +57,6 @@ def three_bin_interp(
     stages: Stages,
     variant: str = "candan",
     k: int = 1,
-    **_: Any,
 ) -> Result:
     """Refine the unpadded fft-unpadded peak with a three-bin formula (variant: jacobsen, candan or logparabola)."""
     if variant not in VARIANTS:

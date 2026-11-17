@@ -134,7 +134,6 @@ def block_decim(
     lags: tuple[int, int] | None = None,
     mem_budget_mb: float = 256.0,
     row_block: int | None = None,
-    **_: Any,
 ) -> Result:
     """Peak of the block-decimated CAF: the lag-0 row, or with `lags` a search over the lag window.
 

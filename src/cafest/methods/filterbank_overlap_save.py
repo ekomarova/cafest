@@ -93,7 +93,6 @@ def filterbank_overlap_save(
     mem_budget_mb: float = 256.0,
     nfft: int | None = None,
     lags: tuple[int, int] | None = None,
-    **_: Any,
 ) -> Result:
     """Peak of the filter-bank CAF computed by overlap-save convolution (without lags: lag 0 only)."""
     freqs = grid.freqs()

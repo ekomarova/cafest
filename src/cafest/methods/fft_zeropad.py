@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 
 from ..core import backend
@@ -27,7 +25,6 @@ def fft_zeropad(
     stages: Stages,
     lags: tuple[int, int] | None = None,
     mem_budget_mb: float = 256.0,
-    **_: Any,
 ) -> Result:
     """Peak of the FFT zero padded to fs/df points (with lags: one FFT per lag)."""
     n = ref.shape[0]
