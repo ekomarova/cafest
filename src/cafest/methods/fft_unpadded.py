@@ -1,9 +1,7 @@
-"""fft-unpadded: spectrum of the product rx * conj(ref), computed without zero padding.
+"""fft-unpadded: spectrum of the product rx * conj(ref) without zero padding, the coarse start of the refiners.
 
-The product is first summed over consecutive blocks of K samples (K = 1: no summing), which shortens it to N // K points
-and raises the SNR of a coherent tone (the tone adds up, the noise does not); its FFT then has bins of width fs / N (for
-K = 1). The FFT is a library call, the block sum is written here. The frequency resolution is coarse, so this
-method is the starting point for the refinement methods.
+The product is first summed over blocks of K samples (K = 1: none): a tone adds up coherently and noise does not, so
+the SNR rises. The N // K point FFT has bins about fs / N wide.
 """
 
 from __future__ import annotations

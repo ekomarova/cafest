@@ -1,6 +1,6 @@
 """czt: chirp z-transform on the band [f_min, f_max] with step df (scipy.signal.czt).
 
-Reference: Rabiner, Schafer and Rader 1969 [7] (numbered as in docs/OVERVIEW.md).
+Rabiner, Schafer and Rader 1969.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from . import common
 
 @register(
     "czt",
-    "CZT in the band with step df (Rabiner et al. 1969 [7]; with lags: one CZT per lag, strong baseline)",
+    "CZT in the band with step df (Rabiner et al. 1969; with lags: one CZT per lag, strong baseline)",
     lag_search=True,
 )
 def chirp_z(

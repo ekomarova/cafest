@@ -78,7 +78,7 @@ uv run pytest
 
 ## References and credits
 
-The methods are implementations of published algorithms; the sources are listed in [docs/OVERVIEW.md](docs/OVERVIEW.md). This package is independent and is not affiliated with the authors of the cited works.
+The methods are implementations of published algorithms; the sources are listed in [docs/OVERVIEW.md](docs/OVERVIEW.md).
 
 ## License
 

@@ -4,7 +4,7 @@
     SNR = A^2 / sigma^2 (the constant is 12 if sigma^2 is the variance of one real component).
 (b) Both signals noisy, signal unknown: the same with SNR_det = 1 / (1/SNR1 + 1/SNR2), twice the variance for equal SNR.
 The cross-term form, SNR_eff = 1 / (1/SNR1 + 1/SNR2 + 1/(SNR1 SNR2)) (the SNR of rx conj(ref)), is a benchmark for the
-cross-correlation estimator, not a bound, and not from a primary source.
+cross-correlation estimator, not a bound.
 The closed forms are checked against reference/crlb_numeric.py and Monte Carlo (tests/test_crlb.py).
 """
 

@@ -1,4 +1,4 @@
-"""three-bin-interp: standard three-bin interpolation formulas (Candan 2011 [5], Table I), checked by
+"""three-bin-interp: standard three-bin interpolation formulas (Candan 2011, Table I), checked by
 independent transcription,
 asymptotics and the noiseless-bias magnitudes read from Candan's Fig. 2 (approximate)."""
 

@@ -1,8 +1,8 @@
 """filterbank-overlap-save: CAF through a filter bank and sectioned (overlap-save) convolution.
 
-Logic is own (bank, sections, spectrum products). Section length is nfft = next_fast_len(L + M - 1) with L = c*M
-(c is a parameter, scanned on a dev set); the block advance is nfft - M + 1.
-The first M-1 outputs of each circular convolution are wrapped around and discarded (standard overlap-save).
+Section length is nfft = next_fast_len(L + M - 1) with L = c*M (c is a parameter, scanned on a dev set); the block
+advance is nfft - M + 1. The first M-1 outputs of each circular convolution are wrapped around and discarded
+(standard overlap-save).
 """
 
 from __future__ import annotations

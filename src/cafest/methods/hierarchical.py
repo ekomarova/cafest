@@ -1,8 +1,7 @@
 """hierarchical: hierarchical search = coarse fft-unpadded (or parabolic-interp on fft-unpadded) then a fine band search
 by czt (CZT) or filterbank (overlap-save / scipy).
 
-A composition of existing methods. A two-stage search with a fine DFT at a fixed lag is already published (Grin, Ershov,
-Morozov 2019 [6]), so hierarchical is not presented as a new method.
+Two-stage search after Grin, Ershov and Morozov 2019.
 """
 
 from __future__ import annotations

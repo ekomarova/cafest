@@ -1,6 +1,5 @@
 """Shared pieces of the parametric / subspace refinement methods capon-burg (Capon) and music (MUSIC).
 
-Own logic on top of the library FFT, SVD, eigen-decomposition and linear solve.
 Sign convention: e(f) = [exp(j 2 pi f i / fs)]_{i=0..p-1}, R[i, j] = r[i - j], r[l] = (1/N) sum_n x[n+l] conj(x[n]);
 a tone exp(j w n) gives R = a a^H with a = e(w/2pi*fs), so the pseudo-spectra peak at +shift.
 """
@@ -64,7 +63,7 @@ def burg(x: np.ndarray, order: int) -> tuple[np.ndarray, float]:
 
 
 def capon_from_burg(a: np.ndarray, p_err: float, freqs: np.ndarray, fs: float) -> np.ndarray:
-    """Minimum-variance spectrum from AR parameters (Musicus 1985 [9]): 1 / (psi0 + 2 Re sum_k psi_k e^{-j 2 pi f k /
+    """Minimum-variance spectrum from AR parameters (Musicus 1985): 1 / (psi0 + 2 Re sum_k psi_k e^{-j 2 pi f k /
     fs})."""
     m = a.shape[0]
     psi = np.empty(m, dtype=np.complex128)

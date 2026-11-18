@@ -1,5 +1,5 @@
-"""Compare cafest Capon (capon-burg) and MUSIC (music) pseudo-spectra with the independent Spectrum library [13]
-(optional extra; numbered as in docs/OVERVIEW.md).
+"""Compare cafest Capon (capon-burg) and MUSIC (music) pseudo-spectra with the independent Spectrum library
+(optional extra).
 
 Writes docs/logs/spectrum_comparison.txt. Frequencies are in cycles/sample (fs = 1); NFFT = 4096.
 Spectrum quirk found: the non-negative half of its MUSIC axis is shifted by one bin (DC missing): effective axis below.

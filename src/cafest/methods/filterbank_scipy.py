@@ -42,7 +42,7 @@ def caf_filterbank_scipy(
 
 @register(
     "filterbank-scipy",
-    "filter bank (own) + scipy.signal.oaconvolve; without lags: lag 0 only (accuracy only)",
+    "filter bank + scipy.signal.oaconvolve; without lags: lag 0 only (accuracy only)",
     lag_search=True,
 )
 def filterbank_scipy(

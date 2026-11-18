@@ -1,14 +1,9 @@
-"""capon-burg (Capon) and music (MUSIC) refinement of the coarse fft-unpadded estimate on a fine local grid.
+"""capon-burg, capon-sample (Capon) and music (MUSIC): refinement of the coarse fft-unpadded estimate on a fine grid.
 
-References (numbered as in docs/OVERVIEW.md): Capon 1969 [2], Schmidt 1986 [3], Burg 1967 [8], Musicus 1985 [9].
-
-Stage 1: coarse estimate f_c = peak of fft-unpadded (parameter k = block-sum window). Stage 2: pseudo-spectrum of the
-product x = rx conj(ref) on f_c +- w with step `step_hz`, w = max(halfwidth_hz, halfwidth_min_bins *
-coarse bin).
-Matrix order p: `order`, or round(order_frac * N); with neither, the fraction FROZEN_ORDER_FRAC (chosen by a scan on a
-development data set and fixed before the evaluation runs); `code_variant=True` selects the matrix orders N/90 (Capon)
-and N/110 (MUSIC) used by an earlier implementation, for comparison.
-No diagonal loading (a pure noise-free tone makes R singular and the solve raises; use finite SNR).
+Capon 1969, Schmidt 1986, Burg 1967, Musicus 1985. Stage 1: the coarse estimate f_c, the peak of fft-unpadded. Stage 2:
+the pseudo-spectrum of rx conj(ref) on f_c +- w with step `step_hz`, w = max(halfwidth_hz, halfwidth_min_bins * coarse
+bin). The default matrix order is a fixed fraction of N (FROZEN_ORDER_FRAC), chosen by a scan on a development data set
+before the evaluation runs.
 """
 
 from __future__ import annotations
