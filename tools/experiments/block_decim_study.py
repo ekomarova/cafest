@@ -1,7 +1,6 @@
 """block-decim: bias and RMSE of the frequency estimate as functions of the decimation d and the shift (dev seeds).
 
-Mode A (delay known), clean reference, SNR 10 dB, N = 10000, fs = 600 kHz, local band +-20 Hz around the shift, step 1
-Hz,
+Known delay, clean reference, SNR 10 dB, N = 10000, fs = 600 kHz, local band +-20 Hz around the shift, step 1 Hz,
 estimate = block-decim grid peak + 3-point parabolic refinement. CRB: scenario (a). Writes
 docs/logs/block_decim_study.csv.
 """
@@ -14,10 +13,9 @@ import sys
 import numpy as np
 
 import cafest
-from cafest import GridSpec
-from cafest.core import crlb
-from cafest.core.signals import SignalSpec, generate
+from cafest import GridSpec, crlb
 from cafest.methods.parabolic_interp import parabolic_offset
+from cafest.signals import SignalSpec, generate
 
 FS, N, SNR = 600e3, 10000, 10.0
 DS = (1, 2, 4, 8, 16, 32, 64)

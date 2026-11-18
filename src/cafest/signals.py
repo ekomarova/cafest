@@ -1,6 +1,6 @@
 """Signal generator: MSK, PSK2, PSK4, QAM16 complex envelopes (carrier included) + noise.
 
-Model (mode A, delay known):  template[n] = S((n - d)/fs),   rx[n] = template[n] * exp(j(2*pi*df*n/fs + phi)) + w[n]
+Model (known delay):  template[n] = S((n - d)/fs),   rx[n] = template[n] * exp(j(2*pi*df*n/fs + phi)) + w[n]
 S is built on a continuous time axis, so the delay d may be fractional.
 Noise is CN(0, sigma^2) with sigma^2 = mean|clean|^2 / 10^(snr_db/10) (SNR = mean|s|^2 / mean|w|^2 per noisy channel).
 All randomness comes from numpy SeedSequence.spawn: stream 0 = symbols, 1 = noise of the reference, 2 = noise of rx.

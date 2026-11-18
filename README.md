@@ -9,7 +9,7 @@ Test bench and reference implementations of 12 estimators of the frequency shift
 ```python
 import cafest
 from cafest import GridSpec
-from cafest.core.signals import SignalSpec, generate
+from cafest.signals import SignalSpec, generate
 
 pair = generate(SignalSpec(shift=2345.6, snr_db=10.0), seed=1)   # test signals: pair.ref, pair.rx
 grid = GridSpec(fs=600e3, f_min=0.0, f_max=10e3, df=1.0)          # frequencies to search, Hz
@@ -41,7 +41,7 @@ It covers the estimation stage: given a reference and a received signal (and, fo
 | coarse spectrum (bins `fs/N` wide, no zero padding) | `fft-unpadded` |
 | refinement of the peak | `parabolic-interp`, `three-bin-interp`, `hierarchical`, `capon-burg`, `capon-sample`, `music` |
 
-Two modes: known delay (mode A) and unknown delay with a search over a window of lags (mode B).
+Two ways to call it: with a known delay (the signals are aligned), or with `lags=(lo, hi)` to search a window of lags for the delay.
 
 ### Which method to choose
 
@@ -52,7 +52,7 @@ Starting points; the biases and failure cases are in "Known limitations" of [doc
 | the CAF on a grid of any step and band | `czt` (no grid restrictions); `fft-zeropad` when `fs/df` is an integer |
 | an estimate finer than the grid step | `hierarchical` (coarse grid, then a fine search around the peak) |
 | a cheap refinement of an FFT peak | `parabolic-interp` on a fine grid; `three-bin-interp` for a tone that fills the whole frame |
-| an unknown delay (mode B) | any grid method over a window of lags; the refiners first find the lag with a coarse `fft-unpadded` stage |
+| an unknown delay (`lags=(lo, hi)`) | any grid method over a window of lags; the refiners first find the lag with a coarse `fft-unpadded` stage |
 | all lags at once | `block-decim` (block sums; `d = 1` is exact, a larger `d` is approximate and suits small shifts) |
 | high-resolution spectral estimates | `capon-sample`, `music`: expensive, mostly for comparison |
 
@@ -78,7 +78,7 @@ uv run pytest
 
 ## References and credits
 
-The methods are implementations of published algorithms; the sources are listed in [docs/OVERVIEW.md](docs/OVERVIEW.md). This package is independent and is not affiliated with the authors of the cited works.
+The methods are implementations of published algorithms; the sources are listed in [docs/OVERVIEW.md](docs/OVERVIEW.md).
 
 ## License
 

@@ -44,7 +44,7 @@ def test_parabolic_interp_at_the_band_edge_stays_on_the_grid(base):
 @pytest.mark.parametrize("method", ALL_METHODS, ids=repr)
 def test_delay_at_the_edge_of_the_lag_window(method, d):
     s1, s2 = pair("msk", 1000, delay=d, snr_db=snr_for(method), seed=fixed_seed(7, 2), ext=20)
-    r = run(method, s1, s2, GRID_100HZ, mode="B", lags=(0, 40))
+    r = run(method, s1, s2, GRID_100HZ, lags=(0, 40))
     assert r.tau_hat == d + 20
 
 
@@ -52,7 +52,7 @@ def test_delay_at_the_edge_of_the_lag_window(method, d):
 def test_lag_window_outside_the_signals_is_an_error(lags):
     s1, s2 = pair("msk", 1000, seed=fixed_seed(7, 3))
     with pytest.raises(ValueError):
-        cafest.estimate("czt", s1, s2, GRID_100HZ, mode="B", lags=lags)
+        cafest.estimate("czt", s1, s2, GRID_100HZ, lags=lags)
 
 
 def _node(method: MethodConfig, n: int) -> float:

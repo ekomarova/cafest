@@ -9,7 +9,7 @@ import numpy as np
 
 import cafest
 from cafest import GridSpec
-from cafest.core.signals import SignalSpec, generate
+from cafest.signals import SignalSpec, generate
 
 SAMPLE_RATE_HZ = 600e3
 

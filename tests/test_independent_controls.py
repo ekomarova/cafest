@@ -31,7 +31,7 @@ def test_caf_at_zero_frequency_is_the_scipy_cross_correlation_over_all_lags(meth
     ref, rx = _complex_noise(rng, m), _complex_noise(rng, nx)
     grid = GridSpec(600e3, 0.0, 1000.0, 50.0)  # the first grid node is exactly 0 Hz
     lags = (-(m - 1), nx - 1)  # every lag with a non-empty overlap, both ends included
-    res = cafest.estimate(method, ref, rx, grid, mode="B", lags=lags, keep_caf=True, **kw)
+    res = cafest.estimate(method, ref, rx, grid, lags=lags, keep_caf=True, **kw)
     expected = correlate(rx, ref, mode="full")  # index lag + m - 1
     assert res.caf.shape == (nx + m - 1, grid.n_points)
     np.testing.assert_allclose(res.caf[:, 0], expected, rtol=1e-9, atol=1e-9 * np.max(np.abs(expected)))
@@ -57,9 +57,9 @@ HAND_CAF = np.array(
 
 
 @pytest.mark.parametrize("method,kw", GRID_METHODS)
-def test_hand_worked_caf_example_mode_b(method, kw):
+def test_hand_worked_caf_example_unknown_delay(method, kw):
     grid = GridSpec(4.0, 0.0, 3.0, 1.0)
-    res = cafest.estimate(method, REF4, RX4, grid, mode="B", lags=(-1, 1), keep_caf=True, **kw)
+    res = cafest.estimate(method, REF4, RX4, grid, lags=(-1, 1), keep_caf=True, **kw)
     np.testing.assert_allclose(res.caf, HAND_CAF, atol=1e-12)
     # the largest |A| is 3.16 at lag 0, f = 3 Hz (lag 1 reaches 3.0 at f = 0, lag -1 only 2.0)
     assert res.tau_hat == 0.0
@@ -67,7 +67,7 @@ def test_hand_worked_caf_example_mode_b(method, kw):
 
 
 @pytest.mark.parametrize("method,kw", GRID_METHODS)
-def test_hand_worked_caf_example_mode_a_is_lag_zero(method, kw):
+def test_hand_worked_caf_example_known_delay_is_lag_zero(method, kw):
     grid = GridSpec(4.0, 0.0, 3.0, 1.0)
     res = cafest.estimate(method, REF4, RX4, grid, keep_caf=True, **kw)
     np.testing.assert_allclose(res.caf, HAND_CAF[1], atol=1e-12)

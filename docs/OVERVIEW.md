@@ -1,14 +1,14 @@
 # cafest: overview
 
-`cafest` estimates the frequency shift (Doppler) between a reference signal and a received signal from their cross-ambiguity function (CAF). It has twelve methods behind one call, a test signal generator, Cramér–Rao bounds and a YAML experiment configuration. The call interface is in [API.md](API.md).
+`cafest` estimates the frequency shift (Doppler) between a reference signal and a received signal from their cross-ambiguity function (CAF). It has twelve methods behind one call, a test signal generator and Cramér–Rao bounds. The call interface is in [API.md](API.md).
 
 ## How it works
 
-Given a reference `ref` and a received signal `rx`, `cafest` evaluates the CAF and takes its maximum. The grid methods compute the CAF at every frequency of the requested grid, so their accuracy is limited by the step `df`. `fft-unpadded` takes the FFT of the product without zero padding: its bins are `fs/N` wide, so it gives only a coarse peak, and it is the starting point of the refiners, which locate the peak between bins. The delay is either known (mode A) or searched over a window of lags (mode B). In mode B the refiners first find the lag with a coarse `fft-unpadded` search, then refine the frequency at that lag; `parabolic-interp` can instead start from `fft-zeropad` or `czt`, and `hierarchical` ends with a fine `czt` or filter-bank search in a narrow band.
+Given a reference `ref` and a received signal `rx`, `cafest` evaluates the CAF and takes its maximum. The grid methods compute the CAF at every frequency of the requested grid, so their accuracy is limited by the step `df`. `fft-unpadded` takes the FFT of the product without zero padding: its bins are `fs/N` wide, so it gives only a coarse peak, and it is the starting point of the refiners, which locate the peak between bins. The delay is either known or searched over a window of lags (`lags`). With `lags` the refiners first find the lag with a coarse `fft-unpadded` search, then refine the frequency at that lag; `parabolic-interp` can instead start from `fft-zeropad` or `czt`, and `hierarchical` ends with a fine `czt` or filter-bank search in a narrow band.
 
 ## Methods and their sources
 
-The heavy numerical steps (FFT, CZT, convolution, SVD, matrix products) call SciPy or NumPy, always through `core/backend.py`. The peak search is shared (`core/peak.py`).
+The heavy numerical steps (FFT, CZT, convolution, SVD, matrix products) call SciPy or NumPy directly. The peak search is shared (`core/peak.py`).
 
 | method | origin | implemented here |
 |---|---|---|
@@ -30,7 +30,7 @@ The heavy numerical steps (FFT, CZT, convolution, SVD, matrix products) call Sci
 
 ## Test data
 
-`generate(SignalSpec(...), seed)` in `cafest.core.signals` returns a pair `ref`, `rx`. The reference is a complex baseband signal with a carrier (default `fs` = 600 kHz, carrier 30 kHz, 9600 bit/s, 10000 samples; `msk`, `psk2`, `psk4` or `qam16`) with random symbols. `rx` is the reference, optionally delayed (the delay may be fractional) and multiplied by `exp(j*2*pi*shift*n/fs)`, plus complex Gaussian noise at the requested SNR (`noisy="rx"`: only `rx` is noisy, `"both"`: the reference too). Symbols and noise come from independent streams of one `numpy.random.SeedSequence`, so a seed reproduces a pair.
+`generate(SignalSpec(...), seed)` in `cafest.signals` returns a pair `ref`, `rx`. The reference is a complex baseband signal with a carrier (default `fs` = 600 kHz, carrier 30 kHz, 9600 bit/s, 10000 samples; `msk`, `psk2`, `psk4` or `qam16`) with random symbols. `rx` is the reference, optionally delayed (the delay may be fractional) and multiplied by `exp(j*2*pi*shift*n/fs)`, plus complex Gaussian noise at the requested SNR (`noisy="rx"`: only `rx` is noisy, `"both"`: the reference too). Symbols and noise come from independent streams of one `numpy.random.SeedSequence`, so a seed reproduces a pair.
 
 ## What is checked
 
@@ -42,7 +42,7 @@ The heavy numerical steps (FFT, CZT, convolution, SVD, matrix products) call Sci
 
 Found in the sanity tests (`tests/sanity/`); they matter when choosing parameters and are not defects.
 
-- **Lag bias in mode B.** The CAF is a plain sum over the overlap, so for short, strongly oversampled signals (MSK, 62.5 samples per bit, N = 2000) the maximum can fall one sample towards lag 0 (a delay of 7 gave 6). PSK2 does not show it, and it disappears when `s2` is long enough that all of `s1` overlaps at every lag.
+- **Lag bias in the lag search.** The CAF is a plain sum over the overlap, so for short, strongly oversampled signals (MSK, 62.5 samples per bit, N = 2000) the maximum can fall one sample towards lag 0 (a delay of 7 gave 6). PSK2 does not show it, and it disappears when `rx` is long enough that all of `ref` overlaps at every lag.
 - **Refiners pick the lag with the unpadded coarse stage.** For MSK with a shift between FFT bins that lag curve is flat and scalloping can move its maximum by up to 2 samples; the grid methods find the lag from the fine grid.
 - **`parabolic-interp`** on an unpadded spectrum is biased by up to 0.234 bin without noise; on a fine grid the bias is negligible.
 - **`three-bin-interp`:** `jacobsen` and `candan` assume a tone that fills the whole frame (error below 5e-6 bin, but about 0.006 bin at 96% coverage and 0.14 bin at 75%); `logparabola` is exact only for a Gaussian peak (bias up to 0.166 bin on a rectangular-window spectrum).

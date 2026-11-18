@@ -1,17 +1,14 @@
-"""block-decim: block-decimated cross-ambiguity function (published method, implemented from its description).
+"""block-decim: block-decimated cross-ambiguity function (Loginov et al. 2013, after Stein 1981).
 
-Source: Loginov et al. 2013 [1], after Stein 1981 [10]; references are numbered
-as in docs/OVERVIEW.md. The implementation follows the algorithm description:
-  r_n[k] = rx[k+n] conj(ref[k])                       (sign convention: the peak is at +shift)
-  rn[l]  = sum_{j<d} r_n[l d + j],  l = 0..L-1, L = floor(M/d)      (non-overlapping blocks, rectangular window)
-  Q(n,m) = FFT_{L'}{rn[l]}, zero padded to L' = fs/(d*df) so the bins fall on the grid (like fft-zeropad, but after
-  decimation).
-All lags at once: S0 = conj(ref) cut into L rows of d samples; for every offset rho = 0..d-1 the
-products P = S0 @ X_rho^T (X_rho = rx cut into blocks starting at rho) hold rn for the lags n = q d + rho on their
-diagonals q; diagonals are gathered into rows and transformed by one batched FFT. Only the band of P that the
-lag window needs is computed, in row blocks sized from the memory budget. The approximation exp(-j 2 pi f j/fs) ~ 1
-inside a block needs |df| d / fs << 1 (sinc loss sin(pi f d/fs) / (d sin(pi f/fs))); the band must lie inside
-+-fs/(2d). d = 1 is the exact CAF.
+For a lag n: r_n[k] = rx[k+n] conj(ref[k]); rn[l] is the sum of r_n over the l-th block of d samples, l = 0..L-1,
+L = floor(M/d); the CAF is the FFT of rn zero padded to fs/(d*df) points, so the bins fall on the grid. d = 1 is the
+exact CAF. Inside a block exp(-j 2 pi f j/fs) is taken as 1, which needs |f| d / fs << 1 (sinc loss
+sin(pi f d/fs) / (d sin(pi f/fs))); the band must lie inside +-fs/(2d).
+
+All lags at once: for every offset rho = 0..d-1 the product P = S0 @ X_rho^T (S0 = conj(ref) cut into rows of d
+samples, X_rho = rx cut into blocks starting at rho) holds rn for the lags n = q d + rho on its diagonals q. The
+diagonals are gathered into rows and transformed by one batched FFT. Only the band of P that the lag window needs is
+computed, in row blocks sized from the memory budget.
 """
 
 from __future__ import annotations
@@ -20,12 +17,12 @@ from contextlib import AbstractContextManager
 from typing import Any
 
 import numpy as np
+import scipy.fft
 
-from ..core import backend
-from ..core.api import PACKAGE, Result, Stages, register
+from ..core.api import Result, Stages, register, stage
 from ..core.grid import GridSpec
+from ..core.lags import check_lags, conj_ref, lags_per_chunk
 from ..core.peak import argmax_abs_2d
-from . import common
 
 
 def _diag_shift(q: int) -> int:
@@ -43,9 +40,10 @@ def caf_blockdecim(
     row_block: int | None = None,
     stages: Stages | None = None,
 ) -> tuple[np.ndarray, dict]:
-    """Block-decimated CAF (n_lags, F) for the lag window and the grid, plus a plan dict; d = 1 is the exact CAF."""
+    """Block-decimated CAF (n_lags, F) for the lag window and the grid, plus a plan dict (d, L, Lp, row_block_max,
+    p_matrix_bytes_max, alias_limit_hz); d = 1 is the exact CAF."""
     m, nx = ref.shape[0], rx.shape[0]
-    lo, hi = common.check_lags(lags, m, nx)
+    lo, hi = check_lags(lags, m, nx)
     d = int(d)
     if d < 1 or m // d < 1:
         raise ValueError("d must satisfy 1 <= d <= len(ref)")
@@ -65,17 +63,17 @@ def caf_blockdecim(
     band = (int(round(q0)) + np.arange(grid.n_points)) % lp
 
     def tick(name: str) -> AbstractContextManager[Any]:
-        return common.stage(stages, name)
+        return stage(stages, name)
 
     left = max(0, -lo)
     s_lo, s_hi = lo + left, hi + left  # shifts into the padded rx, >= 0
     need = ((s_hi // d) + n_blocks + 1) * d + d
     right = max(0, need - (left + nx))
     n_lags = hi - lo + 1
-    caf = np.empty((n_lags, grid.n_points), dtype=backend.DTYPE)
+    caf = np.empty((n_lags, grid.n_points), dtype=np.complex128)
     with tick("pre"):
-        xp = np.concatenate([np.zeros(left, backend.DTYPE), rx, np.zeros(right, backend.DTYPE)])
-        c0 = np.ascontiguousarray(common.conj_ref(ref)[: n_blocks * d].reshape(n_blocks, d))  # S0
+        xp = np.concatenate([np.zeros(left, np.complex128), rx, np.zeros(right, np.complex128)])
+        c0 = np.ascontiguousarray(conj_ref(ref)[: n_blocks * d].reshape(n_blocks, d))  # S0
     max_p_bytes = 0
     for rho in range(d):
         q_lo = -((rho - s_lo) // d)  # ceil((s_lo - rho) / d)
@@ -90,22 +88,22 @@ def caf_blockdecim(
         lc = min(lc, n_blocks)
         with tick("pre"):
             xb = xp[rho : rho + (q_hi + n_blocks) * d].reshape(q_hi + n_blocks, d)  # X_rho blocks b = 0 .. q_hi+L-1
-            rn = np.empty((nq, n_blocks), dtype=backend.DTYPE)
+            rn = np.empty((nq, n_blocks), dtype=np.complex128)
         for l0 in range(0, n_blocks, lc):
             l1 = min(n_blocks, l0 + lc)
             with tick("mid"):
                 xc = xb[l0 + q_lo : l1 + q_hi]  # columns b in [l0 + q_lo, l1 - 1 + q_hi]
-                p = backend.matmul(c0[l0:l1], np.ascontiguousarray(xc.T))  # (l1-l0, width)
+                p = c0[l0:l1] @ np.ascontiguousarray(xc.T)  # (l1-l0, width)
                 max_p_bytes = max(max_p_bytes, p.nbytes)
                 ll = np.arange(l1 - l0)
                 cols = ll[None, :] + (_diag_shift(qs) - q_lo)[:, None]
                 rn[:, l0:l1] = p[ll[None, :], cols]  # gather diagonals q into rows
         t_rows = qs * d + rho - left - lo  # output rows of these lags
-        step = common.lags_per_chunk(lp, mem_budget_mb)
+        step = lags_per_chunk(lp, mem_budget_mb)
         for r0 in range(0, nq, step):
             r1 = min(nq, r0 + step)
             with tick("fft"):
-                spec = backend.fft(rn[r0:r1], n=lp, axis=1)
+                spec = scipy.fft.fft(rn[r0:r1], n=lp, axis=1)
             with tick("post"):
                 caf[t_rows[r0:r1]] = spec[:, band]
     return caf, {
@@ -120,13 +118,12 @@ def caf_blockdecim(
 
 @register(
     "block-decim",
-    PACKAGE,
-    "block-decimated CAF with matrix product (Loginov et al. 2013 [1]); d = 1 is the exact CAF",
-    modes=("A", "B"),
+    "block-decimated CAF with matrix product (Loginov et al. 2013); d = 1 is the exact CAF",
+    lag_search=True,
 )
 def block_decim(
-    s1: np.ndarray,
-    s2: np.ndarray,
+    ref: np.ndarray,
+    rx: np.ndarray,
     grid: GridSpec,
     *,
     stages: Stages,
@@ -134,19 +131,46 @@ def block_decim(
     lags: tuple[int, int] | None = None,
     mem_budget_mb: float = 256.0,
     row_block: int | None = None,
-    **_: Any,
 ) -> Result:
-    """Peak of the block-decimated CAF; mode A is the lag-0 row, mode B (lags given) searches the lag window.
+    """Frequency shift from the block-decimated CAF.
 
-    With decimation `d` the FFT of the block sums has L' = fs/(d*df) points, so the grid must satisfy:
-    fs/(d*df) is an integer (not fs/df); fs/(d*df) >= floor(len(s1)/d), i.e. df is not coarser than the decimated
-    resolution; f_min is a multiple of df; the whole band lies inside [-fs/(2d), fs/(2d)] (aliasing after decimation).
-    Otherwise ValueError is raised. The peak is attenuated by sin(pi f d/fs) / (d sin(pi f/fs)) at the frequency f of
-    the tone, so a large `d` suits only small shifts; d = 1 is the exact CAF.
+    Run through ``cafest.estimate("block-decim", ref, rx, grid, d=...)``. The peak of the lag-0 row, or with `lags` the
+    maximum over the lag window.
+
+    Parameters
+    ----------
+    d : int, optional
+        Block length (decimation); d = 1 is the exact CAF. Default: 8.
+    lags : tuple of int, optional
+        Lag window (lo, hi); see `cafest.estimate`. Default: None.
+    mem_budget_mb : float, optional
+        Memory budget for the intermediate arrays, MB. Default: 256.0.
+    row_block : int, optional
+        Rows of the product computed at once. Default: None (chosen from the memory budget).
+
+    Returns
+    -------
+    Result
+        `caf`: the CAF on the grid. diagnostics: d, L, Lp, row_block_max, p_matrix_bytes_max, alias_limit_hz.
+
+    Raises
+    ------
+    ValueError
+        Unless fs/(d*df) is an integer >= floor(len(ref)/d), f_min is a multiple of df and the band lies inside
+        [-fs/(2d), fs/(2d)] (aliasing after decimation).
+
+    Notes
+    -----
+    The peak is attenuated by sin(pi f d/fs) / (d sin(pi f/fs)) at the tone frequency f, so a large `d` suits only
+    small shifts.
+
+    Examples
+    --------
+    >>> cafest.estimate("block-decim", ref, rx, grid, d=4).f_hat
     """
-    mode_b = lags is not None
-    caf2d, plan = caf_blockdecim(s1, s2, grid, d, lags if mode_b else (0, 0), mem_budget_mb, row_block, stages)
+    search_lags = lags is not None
+    caf2d, plan = caf_blockdecim(ref, rx, grid, d, lags if search_lags else (0, 0), mem_budget_mb, row_block, stages)
     freqs = grid.freqs()
     with stages("post"):
         i, j = argmax_abs_2d(caf2d)
-    return Result(float(freqs[j]), float(lags[0] + i) if mode_b else None, plan, caf2d if mode_b else caf2d[0])
+    return Result(float(freqs[j]), lags[0] + i if search_lags else None, plan, caf2d if search_lags else caf2d[0])

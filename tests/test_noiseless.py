@@ -7,8 +7,8 @@ import pytest
 
 import cafest
 from cafest import GridSpec
-from cafest.core.signals import SignalSpec, generate
 from cafest.methods.parabolic_interp import parabolic_offset
+from cafest.signals import SignalSpec, generate
 
 FS = 600e3
 N = 500

@@ -149,7 +149,7 @@ def test_between_nodes_pseudo_spectrum_methods(method):
         assert_node(method, r, s1, s2, f0, GRID_100HZ.f_max)
 
 
-# Delay and shift together in mode B (fs = 250 kHz, delay of 8 bits, shift on and between bins).
+# Delay and shift together in lag search (fs = 250 kHz, delay of 8 bits, shift on and between bins).
 
 SAMPLE_RATE_LOW_HZ = 250e3
 DELAY_SHIFT_LEN = 5000
@@ -216,7 +216,7 @@ def test_delay_and_shift_together(method, mod, shift):
         fs=SAMPLE_RATE_LOW_HZ,
         ext=LAG_MARGIN,
     )
-    r = run(method, s1, s2, DELAY_SHIFT_GRID, mode="B", lags=(0, 2 * LAG_MARGIN))
+    r = run(method, s1, s2, DELAY_SHIFT_GRID, lags=(0, 2 * LAG_MARGIN))
     flat_peak = mod == "msk" and shift == 5123.4 and method.family != "grid"
     if flat_peak:
         # MSK has 26 samples per bit here: the unpadded lag curve is flat, so the lag must match the independent

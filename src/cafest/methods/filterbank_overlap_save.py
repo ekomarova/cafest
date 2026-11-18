@@ -1,8 +1,8 @@
 """filterbank-overlap-save: CAF through a filter bank and sectioned (overlap-save) convolution.
 
-Logic is own (bank, sections, spectrum products); every FFT goes through the backend. Section length is
-nfft = fast_len(L + M - 1) with L = c*M (c is a parameter, scanned on a dev set); the block advance is nfft - M + 1.
-The first M-1 outputs of each circular convolution are wrapped around and discarded (standard overlap-save).
+Section length is nfft = next_fast_len(L + M - 1) with L = c*M (c is a parameter, scanned on a dev set); the block
+advance is nfft - M + 1. The first M-1 outputs of each circular convolution are wrapped around and discarded
+(standard overlap-save).
 """
 
 from __future__ import annotations
@@ -11,12 +11,13 @@ from contextlib import AbstractContextManager
 from typing import Any
 
 import numpy as np
+import scipy.fft
 
-from ..core import backend
-from ..core.api import PACKAGE, Result, Stages, register
+from .. import filter_bank
+from ..core.api import Result, Stages, register, stage
 from ..core.grid import GridSpec
+from ..core.lags import check_lags
 from ..core.peak import argmax_abs, argmax_abs_2d
-from . import common
 
 
 def caf_filterbank_os(
@@ -35,40 +36,40 @@ def caf_filterbank_os(
     Section FFT length: nfft if given (e.g. the GPU-code variant 8*step2(M)), else fast_len(c*M + M - 1).
     """
     m, nx = ref.shape[0], rx.shape[0]
-    lo, hi = common.check_lags(lags, m, nx)
+    lo, hi = check_lags(lags, m, nx)
     if nfft is None:
-        nfft = backend.fast_len(int(c * m) + m - 1)
+        nfft = scipy.fft.next_fast_len(int(c * m) + m - 1, real=False)
     elif nfft < m:
         raise ValueError("nfft must be >= len(ref)")
     step = nfft - m + 1
-    o0, o1 = common.out_index(lo, m), common.out_index(hi, m)
+    o0, o1 = filter_bank.out_index(lo, m), filter_bank.out_index(hi, m)
     blocks = range(o0 // step, o1 // step + 1)
     nf = freqs.shape[0]
-    out = np.empty((hi - lo + 1, nf), dtype=backend.DTYPE)
-    fc = min(common.filters_per_chunk(nfft, mem_budget_mb), nf)
-    workspace = np.empty((fc, nfft), dtype=backend.DTYPE)  # reused for every chunk
+    out = np.empty((hi - lo + 1, nf), dtype=np.complex128)
+    fc = min(filter_bank.filters_per_chunk(nfft, mem_budget_mb), nf)
+    workspace = np.empty((fc, nfft), dtype=np.complex128)  # reused for every chunk
 
     def tick(name: str) -> AbstractContextManager[Any]:
-        return common.stage(stages, name)
+        return stage(stages, name)
 
     with tick("pre"):
-        xp = np.zeros((blocks.stop) * step + nfft, dtype=backend.DTYPE)
+        xp = np.zeros((blocks.stop) * step + nfft, dtype=np.complex128)
         xp[m - 1 : m - 1 + nx] = rx
         sections = np.stack([xp[b * step : b * step + nfft] for b in blocks])
     with tick("fft"):
-        xf = backend.fft(sections, axis=1)
-    vs = common.valid_slice(nfft, m)
+        xf = scipy.fft.fft(sections, axis=1)
+    vs = filter_bank.valid_slice(nfft, m)
     for c0 in range(0, nf, fc):
         fch = freqs[c0 : c0 + fc]
         with tick("pre"):
-            h = common.bank(ref, fch, fs, nfft, out=workspace)
+            h = filter_bank.bank(ref, fch, fs, nfft, out=workspace)
         with tick("fft"):
-            hf = backend.fft(h, axis=1)
+            hf = scipy.fft.fft(h, axis=1)
         for bi, b in enumerate(blocks):
             with tick("mid"):
                 y = hf * xf[bi][None, :]
             with tick("fft"):
-                z = backend.ifft(y, axis=1)
+                z = scipy.fft.ifft(y, axis=1)
             with tick("post"):
                 valid = z[:, vs]  # outputs b*step + (0 .. step-1)
                 g0 = b * step
@@ -79,13 +80,12 @@ def caf_filterbank_os(
 
 @register(
     "filterbank-overlap-save",
-    PACKAGE,
-    "filter bank + overlap-save convolution; mode A = lag 0 (accuracy only)",
-    modes=("A", "B"),
+    "filter bank + overlap-save convolution; without lags: lag 0 only (accuracy only)",
+    lag_search=True,
 )
 def filterbank_overlap_save(
-    s1: np.ndarray,
-    s2: np.ndarray,
+    ref: np.ndarray,
+    rx: np.ndarray,
     grid: GridSpec,
     *,
     stages: Stages,
@@ -93,19 +93,47 @@ def filterbank_overlap_save(
     mem_budget_mb: float = 256.0,
     nfft: int | None = None,
     lags: tuple[int, int] | None = None,
-    **_: Any,
 ) -> Result:
-    """Peak of the filter-bank CAF computed by overlap-save convolution (mode A: lag 0 only)."""
+    """Peak of the filter-bank CAF computed by overlap-save convolution.
+
+    Run through ``cafest.estimate("filterbank-overlap-save", ref, rx, grid, ...)``. Without `lags` only lag 0 is
+    computed (an accuracy reference, not a fast path).
+
+    Parameters
+    ----------
+    c : int, optional
+        Section length factor: sections of about c * len(ref) samples. Default: 2.
+    mem_budget_mb : float, optional
+        Memory budget for the intermediate arrays, MB. Default: 256.0.
+    nfft : int, optional
+        Section FFT length, at least len(ref). Default: None (next fast length of (c + 1) * len(ref) - 1).
+    lags : tuple of int, optional
+        Lag window (lo, hi); see `cafest.estimate`. Default: None.
+
+    Returns
+    -------
+    Result
+        `caf`: the CAF on the grid. diagnostics: nfft, step, n_blocks, filters_per_chunk, c.
+
+    Raises
+    ------
+    ValueError
+        If nfft < len(ref).
+
+    Examples
+    --------
+    >>> cafest.estimate("filterbank-overlap-save", ref, rx, grid, c=2).f_hat
+    """
     freqs = grid.freqs()
     if lags is not None:
         caf2d, plan = caf_filterbank_os(
-            s1, s2, freqs, grid.fs, lags, c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
+            ref, rx, freqs, grid.fs, lags, c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
         )
         with stages("post"):
             i, j = argmax_abs_2d(caf2d)
-        return Result(float(freqs[j]), float(lags[0] + i), plan, caf2d)
+        return Result(float(freqs[j]), lags[0] + i, plan, caf2d)
     caf2d, plan = caf_filterbank_os(
-        s1, s2, freqs, grid.fs, (0, 0), c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
+        ref, rx, freqs, grid.fs, (0, 0), c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
     )
     with stages("post"):
         caf = caf2d[0]

@@ -1,4 +1,4 @@
-"""Delay recovery without noise (mode B): integer and fractional delays."""
+"""Delay recovery without noise (lag search): integer and fractional delays."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ LONG_MARGIN = 1010
 @pytest.mark.parametrize("method", ALL_METHODS, ids=repr)
 def test_integer_delay_exact(method, d, mod):
     s1, s2 = pair(mod, SIGNAL_LEN, delay=d, snr_db=snr_for(method), seed=fixed_seed(1, abs(d)), ext=LAG_MARGIN)
-    r = run(method, s1, s2, GRID_100HZ, mode="B", lags=(0, 2 * LAG_MARGIN))
+    r = run(method, s1, s2, GRID_100HZ, lags=(0, 2 * LAG_MARGIN))
     # Constant-modulus copy, whole reference overlapping at every lag: |A| peaks only at the true lag (Cauchy-Schwarz).
     assert r.tau_hat == d + LAG_MARGIN
     # the shift is 0: the first node of every grid
@@ -30,7 +30,7 @@ def test_integer_delay_exact(method, d, mod):
 @pytest.mark.parametrize("method", ALL_METHODS, ids=repr)
 def test_integer_delay_quarter_of_the_length(method, d):
     s1, s2 = pair("msk", LONG_LEN, delay=d, snr_db=snr_for(method), seed=fixed_seed(1, 1000), ext=LONG_MARGIN)
-    r = run(method, s1, s2, GRID_100HZ, mode="B", lags=(0, 2 * LONG_MARGIN))
+    r = run(method, s1, s2, GRID_100HZ, lags=(0, 2 * LONG_MARGIN))
     assert r.tau_hat == d + LONG_MARGIN
 
 
@@ -40,6 +40,6 @@ def test_fractional_delay_within_half_sample(method, tau):
     s1, s2 = pair(
         "msk", SIGNAL_LEN, delay=tau, snr_db=snr_for(method), seed=fixed_seed(2, int(abs(tau) * 10)), ext=LAG_MARGIN
     )
-    r = run(method, s1, s2, GRID_100HZ, mode="B", lags=(0, 2 * LAG_MARGIN))
+    r = run(method, s1, s2, GRID_100HZ, lags=(0, 2 * LAG_MARGIN))
     # an integer lag is at most half a sample from a fractional delay (a tie at x.5 may go either way)
     assert abs(r.tau_hat - LAG_MARGIN - tau) <= 0.5 + ex.EPS * (abs(tau) + LAG_MARGIN)

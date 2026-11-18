@@ -1,4 +1,4 @@
-"""three-bin-interp: standard three-bin interpolation formulas (Candan 2011 [5], Table I), checked by
+"""three-bin-interp: standard three-bin interpolation formulas (Candan 2011, Table I), checked by
 independent transcription,
 asymptotics and the noiseless-bias magnitudes read from Candan's Fig. 2 (approximate)."""
 
@@ -9,8 +9,8 @@ import pytest
 
 import cafest
 from cafest import GridSpec
-from cafest.core.signals import SignalSpec, generate
 from cafest.methods.three_bin_interp import candan_offset, jacobsen_offset, logparabola_offset
+from cafest.signals import SignalSpec, generate
 
 FS = 600e3
 
@@ -92,8 +92,7 @@ def test_three_bin_interp_is_much_better_than_parabolic_interp_on_the_unpadded_s
     assert e_can < 1e-3 * e_par
 
 
-def test_registry_and_bad_variant():
-    assert cafest.list_methods()["three-bin-interp"].implementation == "package"
+def test_bad_variant_is_rejected():
     g = GridSpec(FS, 0.0, 6000.0, 100.0)
     p = generate(SignalSpec(n=500, shift=3000.0), seed=3)
     with pytest.raises(ValueError):

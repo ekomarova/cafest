@@ -15,9 +15,8 @@ import pytest
 from sanity_common import GRID_1HZ, GRID_10HZ, SAMPLE_RATE_HZ, fixed_seed
 
 import cafest
-from cafest import GridSpec
-from cafest.core import crlb
-from cafest.core.signals import SignalSpec, generate
+from cafest import GridSpec, crlb
+from cafest.signals import SignalSpec, generate
 
 pytestmark = pytest.mark.slow
 

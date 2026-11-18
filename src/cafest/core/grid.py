@@ -5,8 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-
-from . import backend
+import scipy.fft
 
 
 @dataclass(frozen=True)
@@ -50,4 +49,4 @@ class GridSpec:
 
 def coarse_freqs(n: int, fs: float) -> np.ndarray:
     """Frequency axis of an n-point FFT (bins at k*fs/n, negative frequencies in the upper half)."""
-    return backend.fftfreq(n, d=1.0 / fs)
+    return scipy.fft.fftfreq(n, d=1.0 / fs)

@@ -16,7 +16,7 @@ import numpy as np
 
 import cafest
 from cafest import GridSpec
-from cafest.core.signals import SignalSpec, generate
+from cafest.signals import SignalSpec, generate
 
 SHIFT_HZ = 2345.6
 FS = 600e3

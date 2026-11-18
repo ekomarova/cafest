@@ -7,8 +7,6 @@ on:
       - "src/**"
       - "tests/**"
       - "reference/**"
-      - "tools/checks/**"
-      - "configs/**"
       - "pyproject.toml"
       - "uv.lock"
       - ".gitattributes"

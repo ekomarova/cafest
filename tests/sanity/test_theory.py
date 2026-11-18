@@ -19,8 +19,7 @@ from sanity_common import (
 )
 
 import cafest
-from cafest import GridSpec
-from cafest.core import crlb
+from cafest import GridSpec, crlb
 from reference.direct import caf_direct
 
 # Rectangular window: main-lobe width and first-sidelobe level of a zero-padded spectrum.
@@ -193,7 +192,7 @@ def test_grid_methods_equal_the_direct_definition_on_all_lags(method, n):
     s1, s2 = pair("msk", n, shift=1234.5, snr_db=10.0, seed=fixed_seed(19, n), ext=8)
     g = GRID_250HZ  # 41 points, fs/df = 2400
     lags = (-(n - 1), n + 15)
-    r = cafest.estimate(method.name, s1, s2, g, mode="B", lags=lags, keep_caf=True, **method.params)
+    r = cafest.estimate(method.name, s1, s2, g, lags=lags, keep_caf=True, **method.params)
     ref = np.stack([caf_direct(s1, s2, g.freqs(), SAMPLE_RATE_HZ, lag) for lag in range(lags[0], lags[1] + 1)])
     assert np.max(np.abs(r.caf - ref)) <= _caf_bound(method.id, n, g, s1, s2, ref)
 
@@ -213,7 +212,7 @@ def test_block_decim_d1_equals_direct_caf_and_other_d_run(d):
     s1, s2 = pair("msk", n, shift=1234.5, snr_db=10.0, seed=fixed_seed(17, d))
     g = GRID_250HZ  # 41 points, fs/df = 2400
     lags = (-(n - 1), n - 1)
-    r = cafest.estimate("block-decim", s1, s2, g, mode="B", lags=lags, keep_caf=True, d=d)
+    r = cafest.estimate("block-decim", s1, s2, g, lags=lags, keep_caf=True, d=d)
     if d == 1:
         ref = np.stack([caf_direct(s1, s2, g.freqs(), SAMPLE_RATE_HZ, lag) for lag in range(lags[0], lags[1] + 1)])
         # d = 1 is the exact CAF

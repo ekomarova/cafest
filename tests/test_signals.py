@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from cafest.core.signals import SignalSpec, empirical_snr_db, envelope, generate
+from cafest.signals import SignalSpec, empirical_snr_db, envelope, generate
 
 FS, R = 600e3, 9600.0
 

@@ -1,5 +1,5 @@
 """hierarchical, capon-burg (Capon) and music (MUSIC) through the public API: sign convention, accuracy, composition,
-mode B."""
+lag search."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import pytest
 
 import cafest
 from cafest import GridSpec
-from cafest.core.signals import SignalSpec, generate
+from cafest.signals import SignalSpec, generate
 
 FS = 600e3
 GRID = GridSpec(FS, -1000.0, 10000.0, 1.0)
@@ -92,7 +92,7 @@ def test_music_svd_and_eigh_drivers_agree_through_the_api():
 
 
 @pytest.mark.parametrize("method", ["hierarchical", "capon-sample", "music"])
-def test_mode_b_finds_delay_and_shift(method):
+def test_unknown_delay_finds_delay_and_shift(method):
     m, delay, shift = 2000, 37, 1234.4
     ref = generate(SignalSpec(n=m), seed=3).ref_clean
     nx = delay + m + 60
@@ -102,7 +102,7 @@ def test_mode_b_finds_delay_and_shift(method):
     rng = np.random.default_rng(5)
     rx += (rng.standard_normal(nx) + 1j * rng.standard_normal(nx)) * np.sqrt(10 ** (-2.0) / 2)
     g = GridSpec(FS, 0.0, 3000.0, 100.0)
-    r = cafest.estimate(method, ref, rx, g, mode="B", lags=(0, 100))
+    r = cafest.estimate(method, ref, rx, g, lags=(0, 100))
     assert r.tau_hat == delay and r.diagnostics["two_stage"] is True
     assert abs(r.f_hat - shift) < 3.0
 
@@ -117,3 +117,12 @@ def test_parameter_validation():
         cafest.estimate("capon-burg", p.ref, p.rx, GRID, acm="nope")
     with pytest.raises(ValueError):
         cafest.estimate("music", p.ref, p.rx, GRID, driver="nope")
+
+
+def test_music_svd_and_eigh_drivers_give_the_same_pseudo_spectrum():
+    p = generate(SignalSpec(n=4000, snr_db=20.0, shift=500.0), seed=9)
+    g = GridSpec(FS, 0.0, 2000.0, 100.0)
+    a = cafest.estimate("music", p.ref, p.rx, g, driver="svd", keep_caf=True)
+    b = cafest.estimate("music", p.ref, p.rx, g, driver="eigh", keep_caf=True)
+    sa, sb = np.abs(a.caf), np.abs(b.caf)
+    np.testing.assert_allclose(sa / sa.max(), sb / sb.max(), rtol=1e-6)  # same pseudo-spectrum => same projector
