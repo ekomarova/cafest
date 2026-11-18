@@ -125,7 +125,48 @@ def capon_burg(
     halfwidth_min_bins: float = 1.0,
     step_hz: float = 0.01,
 ) -> Result:
-    """Capon pseudo-spectrum from a Burg AR fit on a fine grid around the coarse peak."""
+    """Capon pseudo-spectrum from a Burg AR fit on a fine grid around the coarse peak.
+
+    Run through ``cafest.estimate("capon-burg", ref, rx, grid, ...)``. With `lags` a coarse fft-unpadded search finds
+    the lag first.
+
+    Parameters
+    ----------
+    k : int, optional
+        Block-sum length of the coarse fft-unpadded step. Default: 1.
+    order : int, optional
+        Matrix order. Default: None (`order_frac` of len(ref), else the default fraction 0.005 of len(ref)).
+    order_frac : float, optional
+        Matrix order as a fraction of len(ref), used when `order` is None. Default: None.
+    code_variant : bool, optional
+        Use the order len(ref) // 90 of an earlier implementation, for comparison. Default: False.
+    acm : {"burg", "sample"}, optional
+        Autocorrelation model; "sample" gives capon-sample. Default: "burg".
+    halfwidth_hz : float, optional
+        Half-width of the fine band around the coarse peak, Hz. Default: 50.0.
+    halfwidth_min_bins : float, optional
+        The half-width is at least this many coarse bins. Default: 1.0.
+    step_hz : float, optional
+        Step of the fine grid, Hz. Default: 0.01.
+
+    Returns
+    -------
+    Result
+        `caf`: the pseudo-spectrum on the fine grid. diagnostics: coarse_hz, bin_hz, order, acm, n_fine.
+
+    Raises
+    ------
+    ValueError
+        For an unknown `acm`.
+
+    Notes
+    -----
+    No diagonal loading: a noise-free tone makes the matrix singular and the solve raises; use a finite SNR.
+
+    Examples
+    --------
+    >>> cafest.estimate("capon-burg", ref, rx, grid, order=50).f_hat
+    """
     return _capon_burg(
         "capon-burg",
         ref,
@@ -162,7 +203,41 @@ def capon_sample(
     halfwidth_min_bins: float = 1.0,
     step_hz: float = 0.01,
 ) -> Result:
-    """Capon pseudo-spectrum from the biased sample autocorrelation matrix on a fine grid around the coarse peak."""
+    """Capon pseudo-spectrum from the biased sample autocorrelation matrix on a fine grid around the coarse peak.
+
+    Run through ``cafest.estimate("capon-sample", ref, rx, grid, ...)``. With `lags` a coarse fft-unpadded search
+    finds the lag first.
+
+    Parameters
+    ----------
+    k : int, optional
+        Block-sum length of the coarse fft-unpadded step. Default: 1.
+    order : int, optional
+        Matrix order. Default: None (`order_frac` of len(ref), else the default fraction 0.05 of len(ref)).
+    order_frac : float, optional
+        Matrix order as a fraction of len(ref), used when `order` is None. Default: None.
+    code_variant : bool, optional
+        Use the order len(ref) // 90 of an earlier implementation, for comparison. Default: False.
+    halfwidth_hz : float, optional
+        Half-width of the fine band around the coarse peak, Hz. Default: 50.0.
+    halfwidth_min_bins : float, optional
+        The half-width is at least this many coarse bins. Default: 1.0.
+    step_hz : float, optional
+        Step of the fine grid, Hz. Default: 0.01.
+
+    Returns
+    -------
+    Result
+        `caf`: the pseudo-spectrum on the fine grid. diagnostics: coarse_hz, bin_hz, order, acm, n_fine.
+
+    Notes
+    -----
+    No diagonal loading: a noise-free tone makes the matrix singular and the solve raises; use a finite SNR.
+
+    Examples
+    --------
+    >>> cafest.estimate("capon-sample", ref, rx, grid, order=50).f_hat
+    """
     return _capon_burg(
         "capon-sample",
         ref,
@@ -202,7 +277,50 @@ def music(
     halfwidth_min_bins: float = 1.0,
     step_hz: float = 0.01,
 ) -> Result:
-    """MUSIC pseudo-spectrum on a fine grid around the coarse peak; nsig fixes the signal dimension, else q decides."""
+    """MUSIC pseudo-spectrum on a fine grid around the coarse peak.
+
+    Run through ``cafest.estimate("music", ref, rx, grid, ...)``. With `lags` a coarse fft-unpadded search finds the
+    lag first.
+
+    Parameters
+    ----------
+    k : int, optional
+        Block-sum length of the coarse fft-unpadded step. Default: 1.
+    order : int, optional
+        Matrix order. Default: None (`order_frac` of len(ref), else the default fraction 0.05 of len(ref)).
+    order_frac : float, optional
+        Matrix order as a fraction of len(ref), used when `order` is None. Default: None.
+    code_variant : bool, optional
+        Use the order len(ref) // 110 of an earlier implementation, for comparison. Default: False.
+    q : float, optional
+        Threshold of the signal dimension, used when `nsig` is None: the number of singular values at or above
+        s_min + q * (s_max - s_min). Default: 0.3.
+    nsig : int, optional
+        Signal dimension, 1 <= nsig < order. Default: None (decided by `q`).
+    driver : {"svd", "eigh"}, optional
+        Decomposition of the autocorrelation matrix. Default: "svd".
+    halfwidth_hz : float, optional
+        Half-width of the fine band around the coarse peak, Hz. Default: 50.0.
+    halfwidth_min_bins : float, optional
+        The half-width is at least this many coarse bins. Default: 1.0.
+    step_hz : float, optional
+        Step of the fine grid, Hz. Default: 0.01.
+
+    Returns
+    -------
+    Result
+        `caf`: the pseudo-spectrum on the fine grid.
+        diagnostics: coarse_hz, bin_hz, order, signal_dim, q, driver, n_fine.
+
+    Raises
+    ------
+    ValueError
+        For an unknown `driver` or an invalid signal dimension.
+
+    Examples
+    --------
+    >>> cafest.estimate("music", ref, rx, grid, order=50, nsig=1).f_hat
+    """
     n = ref.shape[0]
     f_c, bin_hz = _coarse(ref, rx, grid, stages, k)
     p = _order("music", n, order, order_frac, code_variant)

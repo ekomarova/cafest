@@ -32,7 +32,33 @@ def parabolic_interp(
     base: str = "fft-unpadded",
     k: int = 1,
 ) -> Result:
-    """Refine the peak of the `base` method by parabolic interpolation of |A| through the three bins at the peak."""
+    """Refine the peak of a base method by parabolic interpolation of |A| through the three bins at the peak.
+
+    Run through ``cafest.estimate("parabolic-interp", ref, rx, grid, ...)``. With `lags` a coarse fft-unpadded search
+    finds the lag first.
+
+    Parameters
+    ----------
+    base : {"fft-unpadded", "fft-zeropad", "czt"}, optional
+        Method whose peak is refined. Default: "fft-unpadded".
+    k : int, optional
+        Block-sum length of fft-unpadded (base "fft-unpadded" and the coarse lag search). Default: 1.
+
+    Returns
+    -------
+    Result
+        `caf`: the CAF of the base method. diagnostics: offset_bins; with "fft-unpadded" also coarse_peak_hz, bin_hz;
+        with "fft-zeropad" or "czt" also edge (the peak is on the grid edge: no interpolation).
+
+    Raises
+    ------
+    ValueError
+        For any other `base`.
+
+    Examples
+    --------
+    >>> cafest.estimate("parabolic-interp", ref, rx, grid, base="czt").f_hat
+    """
     if base == "fft-unpadded":
         spec, f = fft_unpadded_spectrum(ref, rx, grid.fs, int(k), stages)
         with stages("post"):

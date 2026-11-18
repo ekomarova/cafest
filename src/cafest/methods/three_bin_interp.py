@@ -57,7 +57,36 @@ def three_bin_interp(
     variant: str = "candan",
     k: int = 1,
 ) -> Result:
-    """Refine the unpadded fft-unpadded peak with a three-bin formula (variant: jacobsen, candan or logparabola)."""
+    """Refine the fft-unpadded peak with a three-bin interpolation formula.
+
+    Run through ``cafest.estimate("three-bin-interp", ref, rx, grid, ...)``. With `lags` a coarse fft-unpadded search
+    finds the lag first.
+
+    Parameters
+    ----------
+    variant : {"jacobsen", "candan", "logparabola"}, optional
+        Interpolation formula (see the module docstring). Default: "candan".
+    k : int, optional
+        Block-sum length of fft-unpadded. Default: 1.
+
+    Returns
+    -------
+    Result
+        `caf`: the in-band spectrum. diagnostics: coarse_peak_hz, offset_bins, bin_hz, variant.
+
+    Raises
+    ------
+    ValueError
+        For an unknown `variant`.
+
+    Notes
+    -----
+    The formulas assume an N-point DFT of N samples without zero padding, so they are applied to fft-unpadded only.
+
+    Examples
+    --------
+    >>> cafest.estimate("three-bin-interp", ref, rx, grid, variant="jacobsen").f_hat
+    """
     if variant not in VARIANTS:
         raise ValueError(f"variant must be one of {VARIANTS}")
     spec, f = fft_unpadded_spectrum(ref, rx, grid.fs, int(k), stages)

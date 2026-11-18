@@ -29,7 +29,26 @@ def chirp_z(
     lags: tuple[int, int] | None = None,
     mem_budget_mb: float = 256.0,
 ) -> Result:
-    """Peak of the chirp z-transform on the grid band (with lags: one transform per lag)."""
+    """Peak of the chirp z-transform on the grid band.
+
+    Run through ``cafest.estimate("czt", ref, rx, grid, ...)``. With `lags`, one transform per lag.
+
+    Parameters
+    ----------
+    lags : tuple of int, optional
+        Lag window (lo, hi); see `cafest.estimate`. Default: None.
+    mem_budget_mb : float, optional
+        Memory budget for the intermediate arrays, MB. Default: 256.0.
+
+    Returns
+    -------
+    Result
+        `caf`: the CAF on the grid. diagnostics: with `lags` lags_per_chunk.
+
+    Examples
+    --------
+    >>> cafest.estimate("czt", ref, rx, grid).f_hat
+    """
     w = np.exp(-2j * np.pi * grid.df / grid.fs)  # z_m = a * w^{-m}; X_m = sum p[n] z_m^{-n}
     a = np.exp(2j * np.pi * grid.f_min / grid.fs)
     if lags is not None:

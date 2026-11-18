@@ -85,7 +85,30 @@ def fft_unpadded(
     lags: tuple[int, int] | None = None,
     mem_budget_mb: float = 256.0,
 ) -> Result:
-    """Peak of the unpadded FFT of the K-block sums: one spectrum, or with `lags` one per lag."""
+    """Peak of the FFT of the product without zero padding (coarse: bins fs/N wide).
+
+    Run through ``cafest.estimate("fft-unpadded", ref, rx, grid, ...)``. The product rx * conj(ref) is summed over
+    blocks of `k` samples, then transformed; the result is the strongest in-band bin.
+
+    Parameters
+    ----------
+    k : int, optional
+        Block-sum length; k = 1 sums nothing. Default: 1.
+    lags : tuple of int, optional
+        Lag window (lo, hi); see `cafest.estimate`. Default: None.
+    mem_budget_mb : float, optional
+        Memory budget for the intermediate arrays, MB. Default: 256.0.
+
+    Returns
+    -------
+    Result
+        `caf`: the in-band spectrum, shape (n_bins,), or (n_lags, n_bins) with `lags`.
+        diagnostics: bin_hz, freqs, K.
+
+    Examples
+    --------
+    >>> cafest.estimate("fft-unpadded", ref, rx, grid, k=4).f_hat
+    """
     k = int(k)
     if lags is not None:
         caf, fb, n = _fft_unpadded_lags(ref, rx, grid, k, lags, stages, mem_budget_mb)

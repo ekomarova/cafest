@@ -43,7 +43,8 @@ def caf_blockdecim(
     row_block: int | None = None,
     stages: Stages | None = None,
 ) -> tuple[np.ndarray, dict]:
-    """Block-decimated CAF (n_lags, F) for the lag window and the grid, plus a plan dict; d = 1 is the exact CAF."""
+    """Block-decimated CAF (n_lags, F) for the lag window and the grid, plus a plan dict (d, L, Lp, row_block_max,
+    p_matrix_bytes_max, alias_limit_hz); d = 1 is the exact CAF."""
     m, nx = ref.shape[0], rx.shape[0]
     lo, hi = common.check_lags(lags, m, nx)
     d = int(d)
@@ -134,13 +135,41 @@ def block_decim(
     mem_budget_mb: float = 256.0,
     row_block: int | None = None,
 ) -> Result:
-    """Peak of the block-decimated CAF: the lag-0 row, or with `lags` a search over the lag window.
+    """Frequency shift from the block-decimated CAF.
 
-    With decimation `d` the FFT of the block sums has L' = fs/(d*df) points, so the grid must satisfy:
-    fs/(d*df) is an integer (not fs/df); fs/(d*df) >= floor(len(ref)/d), i.e. df is not coarser than the decimated
-    resolution; f_min is a multiple of df; the whole band lies inside [-fs/(2d), fs/(2d)] (aliasing after decimation).
-    Otherwise ValueError is raised. The peak is attenuated by sin(pi f d/fs) / (d sin(pi f/fs)) at the frequency f of
-    the tone, so a large `d` suits only small shifts; d = 1 is the exact CAF.
+    Run through ``cafest.estimate("block-decim", ref, rx, grid, d=...)``. The peak of the lag-0 row, or with `lags` the
+    maximum over the lag window.
+
+    Parameters
+    ----------
+    d : int, optional
+        Block length (decimation); d = 1 is the exact CAF. Default: 8.
+    lags : tuple of int, optional
+        Lag window (lo, hi); see `cafest.estimate`. Default: None.
+    mem_budget_mb : float, optional
+        Memory budget for the intermediate arrays, MB. Default: 256.0.
+    row_block : int, optional
+        Rows of the product computed at once. Default: None (chosen from the memory budget).
+
+    Returns
+    -------
+    Result
+        `caf`: the CAF on the grid. diagnostics: d, L, Lp, row_block_max, p_matrix_bytes_max, alias_limit_hz.
+
+    Raises
+    ------
+    ValueError
+        Unless fs/(d*df) is an integer >= floor(len(ref)/d), f_min is a multiple of df and the band lies inside
+        [-fs/(2d), fs/(2d)] (aliasing after decimation).
+
+    Notes
+    -----
+    The peak is attenuated by sin(pi f d/fs) / (d sin(pi f/fs)) at the tone frequency f, so a large `d` suits only
+    small shifts.
+
+    Examples
+    --------
+    >>> cafest.estimate("block-decim", ref, rx, grid, d=4).f_hat
     """
     search_lags = lags is not None
     caf2d, plan = caf_blockdecim(ref, rx, grid, d, lags if search_lags else (0, 0), mem_budget_mb, row_block, stages)

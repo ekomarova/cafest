@@ -25,7 +25,31 @@ def fft_zeropad(
     lags: tuple[int, int] | None = None,
     mem_budget_mb: float = 256.0,
 ) -> Result:
-    """Peak of the FFT zero padded to fs/df points (with lags: one FFT per lag)."""
+    """Peak of the FFT zero padded to fs/df points.
+
+    Run through ``cafest.estimate("fft-zeropad", ref, rx, grid, ...)``. With `lags`, one FFT per lag.
+
+    Parameters
+    ----------
+    lags : tuple of int, optional
+        Lag window (lo, hi); see `cafest.estimate`. Default: None.
+    mem_budget_mb : float, optional
+        Memory budget for the intermediate arrays, MB. Default: 256.0.
+
+    Returns
+    -------
+    Result
+        `caf`: the CAF on the grid. diagnostics: nfft (with `lags` also lags_per_chunk).
+
+    Raises
+    ------
+    ValueError
+        If fs/df is not an integer, f_min is not a multiple of df, or len(ref) > fs/df.
+
+    Examples
+    --------
+    >>> cafest.estimate("fft-zeropad", ref, rx, grid).f_hat
+    """
     n = ref.shape[0]
     nfft = grid.nfft
     if n > nfft:

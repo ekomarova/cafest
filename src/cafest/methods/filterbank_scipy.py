@@ -54,7 +54,27 @@ def filterbank_scipy(
     mem_budget_mb: float = 256.0,
     lags: tuple[int, int] | None = None,
 ) -> Result:
-    """Peak of the filter-bank CAF computed with scipy.signal.oaconvolve (without lags: lag 0 only)."""
+    """Peak of the filter-bank CAF computed with scipy.signal.oaconvolve.
+
+    Run through ``cafest.estimate("filterbank-scipy", ref, rx, grid, ...)``. Without `lags` only lag 0 is computed (an
+    accuracy reference, not a fast path).
+
+    Parameters
+    ----------
+    mem_budget_mb : float, optional
+        Memory budget for the intermediate arrays, MB. Default: 256.0.
+    lags : tuple of int, optional
+        Lag window (lo, hi); see `cafest.estimate`. Default: None.
+
+    Returns
+    -------
+    Result
+        `caf`: the CAF on the grid. diagnostics: empty.
+
+    Examples
+    --------
+    >>> cafest.estimate("filterbank-scipy", ref, rx, grid).f_hat
+    """
     freqs = grid.freqs()
     if lags is not None:
         caf2d = caf_filterbank_scipy(ref, rx, freqs, grid.fs, lags, mem_budget_mb, stages)

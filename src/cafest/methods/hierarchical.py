@@ -33,7 +33,46 @@ def hierarchical(
     step_hz: float = 0.01,
     c: int = 2,
 ) -> Result:
-    """Coarse estimate, then the `fine` method on a band of +-w Hz around it with step step_hz."""
+    """Coarse estimate, then a fine search on a narrow band around it.
+
+    Run through ``cafest.estimate("hierarchical", ref, rx, grid, ...)``. With `lags` a coarse fft-unpadded search finds
+    the lag first.
+
+    Parameters
+    ----------
+    coarse : {"fft-unpadded", "parabolic-interp"}, optional
+        Method of the coarse step. Default: "fft-unpadded".
+    fine : {"czt", "filterbank-overlap-save", "filterbank-scipy"}, optional
+        Method of the fine step, run on the band. Default: "czt".
+    k : int, optional
+        Block-sum length of the coarse fft-unpadded step. Default: 1.
+    halfwidth_hz : float, optional
+        Half-width of the fine band around the coarse peak, Hz. Default: 50.0.
+    halfwidth_min_bins : float, optional
+        The half-width is at least this many coarse bins. Default: 1.0.
+    step_hz : float, optional
+        Step of the fine grid, Hz. Default: 0.01.
+    c : int, optional
+        Section length factor for fine="filterbank-overlap-save". Default: 2.
+
+    Returns
+    -------
+    Result
+        `caf`: the CAF on the fine grid. diagnostics: coarse_hz, bin_hz, fine, coarse, n_fine.
+
+    Raises
+    ------
+    ValueError
+        For an unknown `coarse` or `fine`.
+
+    Notes
+    -----
+    The half-width of the band is max(halfwidth_hz, halfwidth_min_bins * coarse bin).
+
+    Examples
+    --------
+    >>> cafest.estimate("hierarchical", ref, rx, grid, fine="czt").f_hat
+    """
     reg = methods()
     if coarse == "fft-unpadded":
         cres = reg["fft-unpadded"].fn(ref, rx, grid, stages=stages, k=k)

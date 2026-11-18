@@ -93,7 +93,36 @@ def filterbank_overlap_save(
     nfft: int | None = None,
     lags: tuple[int, int] | None = None,
 ) -> Result:
-    """Peak of the filter-bank CAF computed by overlap-save convolution (without lags: lag 0 only)."""
+    """Peak of the filter-bank CAF computed by overlap-save convolution.
+
+    Run through ``cafest.estimate("filterbank-overlap-save", ref, rx, grid, ...)``. Without `lags` only lag 0 is
+    computed (an accuracy reference, not a fast path).
+
+    Parameters
+    ----------
+    c : int, optional
+        Section length factor: sections of about c * len(ref) samples. Default: 2.
+    mem_budget_mb : float, optional
+        Memory budget for the intermediate arrays, MB. Default: 256.0.
+    nfft : int, optional
+        Section FFT length, at least len(ref). Default: None (next fast length of (c + 1) * len(ref) - 1).
+    lags : tuple of int, optional
+        Lag window (lo, hi); see `cafest.estimate`. Default: None.
+
+    Returns
+    -------
+    Result
+        `caf`: the CAF on the grid. diagnostics: nfft, step, n_blocks, filters_per_chunk, c.
+
+    Raises
+    ------
+    ValueError
+        If nfft < len(ref).
+
+    Examples
+    --------
+    >>> cafest.estimate("filterbank-overlap-save", ref, rx, grid, c=2).f_hat
+    """
     freqs = grid.freqs()
     if lags is not None:
         caf2d, plan = caf_filterbank_os(
