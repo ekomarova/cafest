@@ -7,7 +7,7 @@ import pytest
 
 import cafest
 from cafest import GridSpec
-from cafest.methods import common
+from cafest.methods import fft_zeropad
 from cafest.signals import SignalSpec, generate
 from reference.direct import caf_direct
 
@@ -135,7 +135,7 @@ def test_mutation_lag_shift_is_detected(monkeypatch):
     exp = np.stack([caf_direct(ref, rx, GRID.freqs(), FS, lag) for lag in range(0, 30)])
     ok = cafest.estimate("fft-zeropad", ref, rx, GRID, lags=(0, 29), keep_caf=True).caf
     assert np.allclose(ok, exp, rtol=1e-9, atol=1e-9)
-    orig = common.lag_products
-    monkeypatch.setattr(common, "lag_products", lambda r, x, lg: orig(r, x, (lg[0] + 1, lg[1] + 1)))
+    orig = fft_zeropad.lag_products
+    monkeypatch.setattr(fft_zeropad, "lag_products", lambda r, x, lg: orig(r, x, (lg[0] + 1, lg[1] + 1)))
     bad = cafest.estimate("fft-zeropad", ref, rx, GRID, lags=(0, 29), keep_caf=True).caf
     assert not np.allclose(bad, exp, rtol=1e-9, atol=1e-9)

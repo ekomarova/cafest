@@ -112,9 +112,7 @@ def test_mutations_are_detected(monkeypatch):
     monkeypatch.setattr(block_decim, "_diag_shift", lambda q: q + 1)  # wrong diagonal
     assert _differs(run, exp)
     monkeypatch.undo()
-    from cafest.methods import common
-
-    monkeypatch.setattr(common, "conj_ref", lambda r: r)  # missing conj
+    monkeypatch.setattr(block_decim, "conj_ref", lambda r: r)  # missing conj
     assert _differs(run, exp)
 
 

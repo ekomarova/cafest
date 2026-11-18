@@ -11,7 +11,7 @@ import warnings
 
 import numpy as np
 
-from cafest.methods import spectral as sp
+from cafest.methods import pseudospectra as sp
 
 warnings.filterwarnings("ignore")
 NFFT = 32768  # cell = 1/NFFT cycles/sample = 0.0156 bins of 1/N for N = 512

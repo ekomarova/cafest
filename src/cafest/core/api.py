@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import operator
 import time
 from collections.abc import Callable, Generator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -13,6 +12,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from .grid import GridSpec
+from .lags import check_lags
 
 
 @dataclass
@@ -86,6 +86,11 @@ class Stages:
             self.t[name] += time.perf_counter() - start
 
 
+def stage(stages: Stages | None, name: str) -> AbstractContextManager[Any]:
+    """Timer context of stage `name`, or a no-op when no timer is given."""
+    return stages(name) if stages is not None else nullcontext()
+
+
 def _aligned_window(rx: np.ndarray, lag: int, length: int) -> np.ndarray:
     """rx[lag : lag + length], zero-filled where the window leaves rx."""
     window = np.zeros(length, dtype=np.complex128)
@@ -104,17 +109,6 @@ def _prepare_signals(ref: ArrayLike, rx: ArrayLike) -> tuple[np.ndarray, np.ndar
     if ref.ndim != 1 or rx.ndim != 1:
         raise ValueError(f"ref and rx must be 1-D, got shapes {ref.shape} and {rx.shape}")
     return ref, rx, copied
-
-
-def _check_lags(lags: tuple[int, int], n_ref: int, n_rx: int) -> tuple[int, int]:
-    """The lag window (lo, hi); ValueError unless both are integers with -(n_ref - 1) <= lo <= hi <= n_rx - 1."""
-    try:
-        lo, hi = (operator.index(x) for x in lags)
-    except (TypeError, ValueError) as err:
-        raise ValueError(f"lags must be a pair of integers (lo, hi), got {lags!r}") from err
-    if not (-(n_ref - 1) <= lo <= hi <= n_rx - 1):
-        raise ValueError(f"lags {(lo, hi)} outside [{-(n_ref - 1)}, {n_rx - 1}]")
-    return lo, hi
 
 
 def _search_lags(
@@ -173,7 +167,7 @@ def estimate(
             raise ValueError(f"without lags ref and rx must have equal length, got {ref.shape[0]} and {rx.shape[0]}")
         result = info.fn(ref, rx, grid, stages=stages, **params)
     else:
-        lags = _check_lags(lags, ref.shape[0], rx.shape[0])
+        lags = check_lags(lags, ref.shape[0], rx.shape[0])
         result = _search_lags(info, ref, rx, grid, stages, lags, params)
         result.diagnostics.update(
             lags=lags,

@@ -11,8 +11,8 @@ import scipy.fft
 
 from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec, coarse_freqs
+from ..core.lags import lag_products, lags_per_chunk
 from ..core.peak import argmax_abs_2d
-from . import common
 
 
 def fft_unpadded_spectrum(
@@ -55,11 +55,11 @@ def _fft_unpadded_lags(
     band = _inband(f, grid)
     lo, hi = lags
     out = np.empty((hi - lo + 1, band.size), dtype=np.complex128)
-    step = common.lags_per_chunk(m, mem_budget_mb)
+    step = lags_per_chunk(m, mem_budget_mb)
     for c0 in range(lo, hi + 1, step):
         c1 = min(hi, c0 + step - 1)
         with stages("pre"):
-            p = common.lag_products(ref, rx, (c0, c1))
+            p = lag_products(ref, rx, (c0, c1))
             r = p[:, : n * k].reshape(c1 - c0 + 1, n, k).sum(axis=2)
         with stages("fft"):
             spec = scipy.fft.fft(r, axis=1)

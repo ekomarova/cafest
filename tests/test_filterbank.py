@@ -11,7 +11,7 @@ import scipy.signal
 
 import cafest
 from cafest import GridSpec
-from cafest.methods import common
+from cafest.methods import filter_bank
 from cafest.methods import filterbank_overlap_save as fb_overlap_save
 from cafest.methods import filterbank_scipy as fb_scipy
 from cafest.signals import SignalSpec, generate
@@ -76,8 +76,8 @@ def test_filterbank_overlap_save_and_lib_all_lags_agree_and_match_definition():
 def test_bank_matches_reference_bank_even_for_huge_phases():
     ref = cx(200)
     freqs = np.array([0.0, 1.0, 9999.0, -9999.0])
-    np.testing.assert_allclose(common.bank(ref, freqs, 600e3), bank_ref(ref, freqs, 600e3), atol=1e-12)
-    fine = common.bank(ref, np.array([123456.789]), 600e3)  # k*f up to 2.4e7: reduced phase stays exact
+    np.testing.assert_allclose(filter_bank.bank(ref, freqs, 600e3), bank_ref(ref, freqs, 600e3), atol=1e-12)
+    fine = filter_bank.bank(ref, np.array([123456.789]), 600e3)  # k*f up to 2.4e7: reduced phase stays exact
     np.testing.assert_allclose(fine, bank_ref(ref, np.array([123456.789]), 600e3), atol=1e-9)
 
 
@@ -151,7 +151,7 @@ def _reference_caf(p):
 @pytest.mark.parametrize("target", ["overlap-save", "scipy"])
 def test_mutation_missing_conj_is_detected(monkeypatch, target):
     p = _pair()
-    monkeypatch.setattr(common, "conj_ref", lambda r: r)
+    monkeypatch.setattr(filter_bank, "conj_ref", lambda r: r)
     got = cafest.estimate(
         "filterbank-overlap-save" if target == "overlap-save" else "filterbank-scipy", p.ref, p.rx, GRID, keep_caf=True
     ).caf
@@ -161,7 +161,7 @@ def test_mutation_missing_conj_is_detected(monkeypatch, target):
 @pytest.mark.parametrize("target", ["overlap-save", "scipy"])
 def test_mutation_index_shift_is_detected(monkeypatch, target):
     p = _pair()
-    monkeypatch.setattr(common, "out_index", lambda lag, m: lag + m)  # off by one
+    monkeypatch.setattr(filter_bank, "out_index", lambda lag, m: lag + m)  # off by one
     got = cafest.estimate(
         "filterbank-overlap-save" if target == "overlap-save" else "filterbank-scipy", p.ref, p.rx, GRID, keep_caf=True
     ).caf
@@ -181,7 +181,7 @@ def test_mutation_discard_side_in_overlap_save_is_detected(monkeypatch):
     exp = caf_bank_ref(ref, rx, freqs, 600e3, np.arange(-8, 40))
     ok, _ = fb_overlap_save.caf_filterbank_os(ref, rx, freqs, 600e3, lags, c=1)
     assert _agree(ok, exp)
-    monkeypatch.setattr(common, "valid_slice", lambda nfft, m: slice(0, nfft - m + 1))  # discard the LAST m-1
+    monkeypatch.setattr(filter_bank, "valid_slice", lambda nfft, m: slice(0, nfft - m + 1))  # discard the LAST m-1
     bad, _ = fb_overlap_save.caf_filterbank_os(ref, rx, freqs, 600e3, lags, c=1)
     assert not _agree(bad, exp)
 
@@ -191,7 +191,7 @@ def test_bank_matches_reference_for_every_width():
     ref = cx(257)
     freqs = np.array([0.0, 1.0, -37.5, 9999.0, -9999.0, 123456.789])
     for width in (257, 600):
-        h = common.bank(ref, freqs, 600e3, width)
+        h = filter_bank.bank(ref, freqs, 600e3, width)
         assert h.shape == (len(freqs), width) and h.dtype == np.complex128
         np.testing.assert_allclose(h[:, :257], bank_ref(ref, freqs, 600e3), rtol=1e-9, atol=1e-9)
         assert np.all(h[:, 257:] == 0)
@@ -201,7 +201,7 @@ def test_bank_matches_reference_for_every_width():
 def test_bank_small_sizes_and_workspace_reuse(m):
     ref, freqs = cx(m), np.array([5.0, -5.0])
     ws = np.full((4, m + 3), 7.0 + 0j)
-    h = common.bank(ref, freqs, 1000.0, m + 3, out=ws)
+    h = filter_bank.bank(ref, freqs, 1000.0, m + 3, out=ws)
     expected = np.zeros((2, m + 3), complex)
     expected[:, :m] = bank_ref(ref, freqs, 1000.0)
     np.testing.assert_allclose(h, expected, atol=1e-13)
@@ -211,13 +211,13 @@ def test_bank_small_sizes_and_workspace_reuse(m):
 def test_bank_does_not_modify_inputs_and_rejects_bad_arguments():
     ref, freqs = cx(16), np.arange(3.0)
     h0 = (hashlib.sha256(ref.tobytes()).hexdigest(), hashlib.sha256(freqs.tobytes()).hexdigest())
-    common.bank(ref, freqs, 600e3, 20)
+    filter_bank.bank(ref, freqs, 600e3, 20)
     assert (hashlib.sha256(ref.tobytes()).hexdigest(), hashlib.sha256(freqs.tobytes()).hexdigest()) == h0
     with pytest.raises(ValueError, match="smaller than the reference length"):
-        common.bank(ref, freqs, 600e3, 10)  # width < M
+        filter_bank.bank(ref, freqs, 600e3, 10)  # width < M
     with pytest.raises(ValueError, match="out must be"):
-        common.bank(ref, freqs, 600e3, 20, out=np.empty((3, 20), np.complex64))  # wrong dtype
+        filter_bank.bank(ref, freqs, 600e3, 20, out=np.empty((3, 20), np.complex64))  # wrong dtype
     with pytest.raises(ValueError, match="out must be"):
-        common.bank(ref, freqs, 600e3, 20, out=np.empty((2, 20), complex))  # too few rows
+        filter_bank.bank(ref, freqs, 600e3, 20, out=np.empty((2, 20), complex))  # too few rows
     with pytest.raises(ValueError, match="out must be"):
-        common.bank(ref, freqs, 600e3, 20, out=np.empty((3, 21), complex))  # wrong width
+        filter_bank.bank(ref, freqs, 600e3, 20, out=np.empty((3, 21), complex))  # wrong width

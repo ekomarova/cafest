@@ -7,7 +7,7 @@
 ## Project layout
 
 ```
-src/cafest/core/      public API (api.py), frequency grid, peak search
+src/cafest/core/      public API (api.py), frequency grid, peak search, lag-window helpers
 src/cafest/signals.py test signal generator (MSK, PSK, QAM with noise)
 src/cafest/crlb.py    Cramér–Rao bounds for the frequency of a tone
 src/cafest/methods/   one module per method or group (flat; registry names are in docs/API.md)

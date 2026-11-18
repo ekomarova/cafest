@@ -45,12 +45,12 @@ def main(n=10000, band=(4900.0, 5100.0)):
         out[name] = {"total_s": tot, **{k: round(v, 6) for k, v in st.items()}}
         print(f"{name:34s} total {tot * 1e3:9.2f} ms  " + "  ".join(f"{k} {v * 1e3:8.2f}" for k, v in st.items()))
     # micro-profile of the elementwise pieces at full scale
-    from cafest.methods import common
+    from cafest.methods import filter_bank
 
     ref = p.ref
     f = g_band.freqs()
     t0 = time.perf_counter()
-    common.bank(ref, f, FS)
+    filter_bank.bank(ref, f, FS)
     t_bank = time.perf_counter() - t0
     print(f"bank build {len(f)} filters x {n}: {t_bank * 1e3:.1f} ms -> {t_bank / len(f) / n * 1e9:.1f} ns per element")
     out["bank_ns_per_element"] = t_bank / len(f) / n * 1e9

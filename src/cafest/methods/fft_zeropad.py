@@ -7,8 +7,8 @@ import scipy.fft
 
 from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec
+from ..core.lags import lag_products, lags_per_chunk
 from ..core.peak import argmax_abs, argmax_abs_2d
-from . import common
 
 
 @register(
@@ -58,11 +58,11 @@ def fft_zeropad(
         lo, hi = lags
         idx = grid.bin_indices()
         caf = np.empty((hi - lo + 1, idx.shape[0]), dtype=np.complex128)
-        step = common.lags_per_chunk(nfft, mem_budget_mb)
+        step = lags_per_chunk(nfft, mem_budget_mb)
         for c0 in range(lo, hi + 1, step):
             c1 = min(hi, c0 + step - 1)
             with stages("pre"):
-                p = common.lag_products(ref, rx, (c0, c1))
+                p = lag_products(ref, rx, (c0, c1))
             with stages("fft"):
                 spec = scipy.fft.fft(p, n=nfft, axis=1)
             with stages("post"):

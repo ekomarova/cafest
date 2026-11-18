@@ -13,10 +13,11 @@ from typing import Any
 import numpy as np
 import scipy.fft
 
-from ..core.api import Result, Stages, register
+from ..core.api import Result, Stages, register, stage
 from ..core.grid import GridSpec
+from ..core.lags import check_lags
 from ..core.peak import argmax_abs, argmax_abs_2d
-from . import common
+from . import filter_bank
 
 
 def caf_filterbank_os(
@@ -35,21 +36,21 @@ def caf_filterbank_os(
     Section FFT length: nfft if given (e.g. the GPU-code variant 8*step2(M)), else fast_len(c*M + M - 1).
     """
     m, nx = ref.shape[0], rx.shape[0]
-    lo, hi = common.check_lags(lags, m, nx)
+    lo, hi = check_lags(lags, m, nx)
     if nfft is None:
         nfft = scipy.fft.next_fast_len(int(c * m) + m - 1, real=False)
     elif nfft < m:
         raise ValueError("nfft must be >= len(ref)")
     step = nfft - m + 1
-    o0, o1 = common.out_index(lo, m), common.out_index(hi, m)
+    o0, o1 = filter_bank.out_index(lo, m), filter_bank.out_index(hi, m)
     blocks = range(o0 // step, o1 // step + 1)
     nf = freqs.shape[0]
     out = np.empty((hi - lo + 1, nf), dtype=np.complex128)
-    fc = min(common.filters_per_chunk(nfft, mem_budget_mb), nf)
+    fc = min(filter_bank.filters_per_chunk(nfft, mem_budget_mb), nf)
     workspace = np.empty((fc, nfft), dtype=np.complex128)  # reused for every chunk
 
     def tick(name: str) -> AbstractContextManager[Any]:
-        return common.stage(stages, name)
+        return stage(stages, name)
 
     with tick("pre"):
         xp = np.zeros((blocks.stop) * step + nfft, dtype=np.complex128)
@@ -57,11 +58,11 @@ def caf_filterbank_os(
         sections = np.stack([xp[b * step : b * step + nfft] for b in blocks])
     with tick("fft"):
         xf = scipy.fft.fft(sections, axis=1)
-    vs = common.valid_slice(nfft, m)
+    vs = filter_bank.valid_slice(nfft, m)
     for c0 in range(0, nf, fc):
         fch = freqs[c0 : c0 + fc]
         with tick("pre"):
-            h = common.bank(ref, fch, fs, nfft, out=workspace)
+            h = filter_bank.bank(ref, fch, fs, nfft, out=workspace)
         with tick("fft"):
             hf = scipy.fft.fft(h, axis=1)
         for bi, b in enumerate(blocks):

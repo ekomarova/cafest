@@ -11,8 +11,8 @@ import scipy.signal
 
 from ..core.api import Result, Stages, register
 from ..core.grid import GridSpec
+from ..core.lags import lag_products, lags_per_chunk
 from ..core.peak import argmax_abs, argmax_abs_2d
-from . import common
 
 
 @register(
@@ -55,11 +55,11 @@ def chirp_z(
         lo, hi = lags
         caf = np.empty((hi - lo + 1, grid.n_points), dtype=np.complex128)
         width = scipy.fft.next_fast_len(ref.shape[0] + grid.n_points - 1, real=False)  # internal FFT length of the CZT
-        step = common.lags_per_chunk(width, mem_budget_mb, copies=4)
+        step = lags_per_chunk(width, mem_budget_mb, copies=4)
         for c0 in range(lo, hi + 1, step):
             c1 = min(hi, c0 + step - 1)
             with stages("pre"):
-                p = common.lag_products(ref, rx, (c0, c1))
+                p = lag_products(ref, rx, (c0, c1))
             with stages("fft"):
                 caf[c0 - lo : c1 - lo + 1] = scipy.signal.czt(p, m=grid.n_points, w=w, a=a, axis=-1)
         with stages("post"):

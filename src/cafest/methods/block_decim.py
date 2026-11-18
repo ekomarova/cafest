@@ -19,10 +19,10 @@ from typing import Any
 import numpy as np
 import scipy.fft
 
-from ..core.api import Result, Stages, register
+from ..core.api import Result, Stages, register, stage
 from ..core.grid import GridSpec
+from ..core.lags import check_lags, conj_ref, lags_per_chunk
 from ..core.peak import argmax_abs_2d
-from . import common
 
 
 def _diag_shift(q: int) -> int:
@@ -43,7 +43,7 @@ def caf_blockdecim(
     """Block-decimated CAF (n_lags, F) for the lag window and the grid, plus a plan dict (d, L, Lp, row_block_max,
     p_matrix_bytes_max, alias_limit_hz); d = 1 is the exact CAF."""
     m, nx = ref.shape[0], rx.shape[0]
-    lo, hi = common.check_lags(lags, m, nx)
+    lo, hi = check_lags(lags, m, nx)
     d = int(d)
     if d < 1 or m // d < 1:
         raise ValueError("d must satisfy 1 <= d <= len(ref)")
@@ -63,7 +63,7 @@ def caf_blockdecim(
     band = (int(round(q0)) + np.arange(grid.n_points)) % lp
 
     def tick(name: str) -> AbstractContextManager[Any]:
-        return common.stage(stages, name)
+        return stage(stages, name)
 
     left = max(0, -lo)
     s_lo, s_hi = lo + left, hi + left  # shifts into the padded rx, >= 0
@@ -73,7 +73,7 @@ def caf_blockdecim(
     caf = np.empty((n_lags, grid.n_points), dtype=np.complex128)
     with tick("pre"):
         xp = np.concatenate([np.zeros(left, np.complex128), rx, np.zeros(right, np.complex128)])
-        c0 = np.ascontiguousarray(common.conj_ref(ref)[: n_blocks * d].reshape(n_blocks, d))  # S0
+        c0 = np.ascontiguousarray(conj_ref(ref)[: n_blocks * d].reshape(n_blocks, d))  # S0
     max_p_bytes = 0
     for rho in range(d):
         q_lo = -((rho - s_lo) // d)  # ceil((s_lo - rho) / d)
@@ -99,7 +99,7 @@ def caf_blockdecim(
                 cols = ll[None, :] + (_diag_shift(qs) - q_lo)[:, None]
                 rn[:, l0:l1] = p[ll[None, :], cols]  # gather diagonals q into rows
         t_rows = qs * d + rho - left - lo  # output rows of these lags
-        step = common.lags_per_chunk(lp, mem_budget_mb)
+        step = lags_per_chunk(lp, mem_budget_mb)
         for r0 in range(0, nq, step):
             r1 = min(nq, r0 + step)
             with tick("fft"):

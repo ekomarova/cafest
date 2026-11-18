@@ -13,7 +13,7 @@ import numpy as np
 from ..core.api import Result, Stages, methods, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs
-from . import spectral
+from . import pseudospectra
 
 
 def fine_grid(
@@ -79,15 +79,15 @@ def _capon_burg(
         freqs = fine_grid(grid, f_c, bin_hz, halfwidth_hz, halfwidth_min_bins, step_hz)
     if acm == "sample":
         with stages("fft"):
-            r = spectral.acm_sample(x, p)
+            r = pseudospectra.acm_sample(x, p)
         with stages("pre"):
-            rm = spectral.toeplitz_hermitian(r)
+            rm = pseudospectra.toeplitz_hermitian(r)
         with stages("mid"):
-            pk = spectral.capon_pseudospectrum(rm, freqs, grid.fs)
+            pk = pseudospectra.capon_pseudospectrum(rm, freqs, grid.fs)
     elif acm == "burg":
         with stages("mid"):
-            a, perr = spectral.burg(x, p - 1)
-            pk = spectral.capon_from_burg(a, perr, freqs, grid.fs)
+            a, perr = pseudospectra.burg(x, p - 1)
+            pk = pseudospectra.capon_from_burg(a, perr, freqs, grid.fs)
     else:
         raise ValueError("acm must be 'sample' or 'burg'")
     with stages("post"):
@@ -323,12 +323,12 @@ def music(
         x = rx * np.conj(ref)
         freqs = fine_grid(grid, f_c, bin_hz, halfwidth_hz, halfwidth_min_bins, step_hz)
     with stages("fft"):
-        r = spectral.acm_sample(x, p)
+        r = pseudospectra.acm_sample(x, p)
     with stages("pre"):
-        rm = spectral.toeplitz_hermitian(r)
+        rm = pseudospectra.toeplitz_hermitian(r)
     with stages("mid"):
-        noise, sv, m = spectral.noise_subspace(rm, q=q, nsig=nsig, driver=driver)
-        ps = spectral.music_pseudospectrum(noise, freqs, grid.fs)
+        noise, sv, m = pseudospectra.noise_subspace(rm, q=q, nsig=nsig, driver=driver)
+        ps = pseudospectra.music_pseudospectrum(noise, freqs, grid.fs)
     with stages("post"):
         j = argmax_abs(ps)
     return Result(

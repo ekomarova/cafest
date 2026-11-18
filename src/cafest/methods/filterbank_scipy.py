@@ -6,10 +6,11 @@ from __future__ import annotations
 import numpy as np
 import scipy.signal
 
-from ..core.api import Result, Stages, register
+from ..core.api import Result, Stages, register, stage
 from ..core.grid import GridSpec
+from ..core.lags import check_lags
 from ..core.peak import argmax_abs, argmax_abs_2d
-from . import common
+from . import filter_bank
 
 
 def caf_filterbank_scipy(
@@ -23,19 +24,19 @@ def caf_filterbank_scipy(
 ) -> np.ndarray:
     """A(lag, f) for lag in [lags[0], lags[1]] and every f in freqs: array (n_lags, F), via scipy oaconvolve."""
     m, nx = ref.shape[0], rx.shape[0]
-    lo, hi = common.check_lags(lags, m, nx)
-    o0, o1 = common.out_index(lo, m), common.out_index(hi, m)
+    lo, hi = check_lags(lags, m, nx)
+    o0, o1 = filter_bank.out_index(lo, m), filter_bank.out_index(hi, m)
     nf = freqs.shape[0]
     out = np.empty((hi - lo + 1, nf), dtype=np.complex128)
     # oaconvolve output per filter is (nx + m - 1); keep the same memory rule as filterbank-overlap-save
     fc = max(1, int(mem_budget_mb * 1024 * 1024 // (3 * 16 * (nx + m - 1))))
     for c0 in range(0, nf, fc):
         fch = freqs[c0 : c0 + fc]
-        with common.stage(stages, "pre"):
-            h = common.bank(ref, fch, fs)
-        with common.stage(stages, "fft"):
+        with stage(stages, "pre"):
+            h = filter_bank.bank(ref, fch, fs)
+        with stage(stages, "fft"):
             y = scipy.signal.oaconvolve(rx[None, :], h, mode="full", axes=-1)
-        with common.stage(stages, "post"):
+        with stage(stages, "post"):
             out[:, c0 : c0 + fc] = y[:, o0 : o1 + 1].T
     return out
 
