@@ -13,11 +13,11 @@ from typing import Any
 import numpy as np
 import scipy.fft
 
+from .. import filter_bank
 from ..core.api import Result, Stages, register, stage
 from ..core.grid import GridSpec
 from ..core.lags import check_lags
 from ..core.peak import argmax_abs, argmax_abs_2d
-from . import filter_bank
 
 
 def caf_filterbank_os(

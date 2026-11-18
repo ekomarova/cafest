@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from cafest.methods import pseudospectra as sp
+from cafest import pseudospectra as sp
 
 spectrum = pytest.importorskip("spectrum")
 import sys  # noqa: E402

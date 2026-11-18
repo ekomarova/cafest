@@ -10,10 +10,10 @@ from __future__ import annotations
 
 import numpy as np
 
+from .. import pseudospectra
 from ..core.api import Result, Stages, methods, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs
-from . import pseudospectra
 
 
 def fine_grid(

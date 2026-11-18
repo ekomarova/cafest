@@ -6,11 +6,11 @@ from __future__ import annotations
 import numpy as np
 import scipy.signal
 
+from .. import filter_bank
 from ..core.api import Result, Stages, register, stage
 from ..core.grid import GridSpec
 from ..core.lags import check_lags
 from ..core.peak import argmax_abs, argmax_abs_2d
-from . import filter_bank
 
 
 def caf_filterbank_scipy(

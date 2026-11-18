@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..core.lags import conj_ref
+from .core.lags import conj_ref
 
 
 def out_index(lag: int, m: int) -> int:

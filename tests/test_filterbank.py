@@ -10,8 +10,7 @@ import pytest
 import scipy.signal
 
 import cafest
-from cafest import GridSpec
-from cafest.methods import filter_bank
+from cafest import GridSpec, filter_bank
 from cafest.methods import filterbank_overlap_save as fb_overlap_save
 from cafest.methods import filterbank_scipy as fb_scipy
 from cafest.signals import SignalSpec, generate
