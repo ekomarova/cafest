@@ -1,4 +1,4 @@
-name: Tests
+name: Wheel
 
 on:
   pull_request:
@@ -8,7 +8,6 @@ on:
       - "tests/**"
       - "reference/**"
       - "pyproject.toml"
-      - "uv.lock"
       - ".gitattributes"
       - ".github/actions/**"
       - ".github/workflows/tests.yml"

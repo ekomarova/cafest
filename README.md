@@ -2,7 +2,13 @@
 
 Test bench and reference implementations of 12 estimators of the frequency shift (Doppler) between a reference and a received signal, computed from their cross-ambiguity function (CAF). One call, the same data, accuracy against the Cramér–Rao bound, and speed.
 
-`pip install cafest` · Python 3.12 or newer · pure Python, one wheel for any platform.
+## Installing
+
+```
+pip install cafest
+```
+
+Python 3.12 or newer.
 
 ## Example
 
@@ -63,11 +69,22 @@ Early version (0.1.0, alpha). The comparison of the methods in accuracy and spee
 - `capon-burg` is a poor estimator for this task; `capon-sample` and `music` are slow (a few seconds per call at N = 10000).
 - Results come from simulation on synthetic signals with white noise; do not transfer conclusions about which method is better to real data without checking. See "Known limitations" in [docs/OVERVIEW.md](docs/OVERVIEW.md).
 
-## Development
+## Building
+
+The package is pure Python. Build it from the repository root with [uv](https://docs.astral.sh/uv/); the build backend is hatchling and uv fetches it itself:
 
 ```
-uv sync --extra validation
-uv run pytest
+uv build --wheel
+```
+
+The wheel appears in `dist/`. Install it with `pip install dist/*.whl`.
+
+To run the tests against the built wheel (this is what CI does):
+
+```
+uv sync --no-install-project --extra validation
+uv pip install dist/*.whl
+uv run --no-sync pytest
 ```
 
 ## More information
