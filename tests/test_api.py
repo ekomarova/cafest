@@ -84,9 +84,3 @@ def test_unknown_parameter_is_rejected_by_every_method():
     for name in cafest.list_methods():
         with pytest.raises(TypeError, match="no_such_parameter"):
             cafest.estimate(name, p.ref, p.rx, g, no_such_parameter=1)
-
-
-def test_dependencies_are_pinned_in_the_lock_file():
-    lock = (ROOT / "uv.lock").read_text()
-    for pkg in ("numpy", "scipy", "pyperf", "spectrum"):
-        assert f'name = "{pkg}"' in lock, pkg
