@@ -93,7 +93,7 @@ The wheel appears in `dist/`. Install it with `pip install dist/*.whl`.
 To run the tests against the built wheel (this is what CI does):
 
 ```
-uv sync --no-install-project --extra validation
+uv sync --no-install-project --group dev
 uv pip install dist/*.whl
 uv run --no-sync pytest
 ```

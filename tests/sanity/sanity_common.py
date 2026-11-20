@@ -9,6 +9,7 @@ import numpy as np
 
 import cafest
 from cafest import GridSpec
+from cafest.pseudospectra import BURG_FALLBACK_RIDGE
 from cafest.signals import SignalSpec, generate
 
 SAMPLE_RATE_HZ = 600e3
@@ -77,12 +78,11 @@ PSEUDO_SPECTRUM_METHODS = [
 ALL_METHODS = (
     GRID_METHODS + UNPADDED_METHODS + PARABOLA_ON_GRID_METHODS + HIERARCHICAL_METHODS + PSEUDO_SPECTRUM_METHODS
 )
-# 100 dB stands for "no noise": the Burg form divides by the prediction-error power, which is zero for a pure tone.
-PSEUDO_SPECTRUM_NOISELESS_SNR_DB = 100.0
 
 
-def snr_for(method: MethodConfig, snr_db=None):
-    return PSEUDO_SPECTRUM_NOISELESS_SNR_DB if (method.family == "pseudo_spectrum" and snr_db is None) else snr_db
+def independent_peak(name: str, x: np.ndarray, order: int, nodes: np.ndarray, fs: float) -> float:
+    """Peak of the independent pseudo-spectrum of the refining method `name` for a noise-free signal."""
+    return ex.pseudo_spectrum_peak(name, x, order, nodes, fs, burg_ridge=BURG_FALLBACK_RIDGE)
 
 
 def pair(modulation="msk", n=3000, delay=0.0, shift=0.0, phi=0.0, snr_db=None, seed=None, fs=SAMPLE_RATE_HZ, ext=0):
@@ -133,7 +133,7 @@ def assert_node(
     n, bin_hz = s1.size, fs / s1.size
     if method.family == "pseudo_spectrum":
         x = lag_product(s1, s2, lag)
-        f_ind = ex.pseudo_spectrum_peak(method.name, x, PSEUDO_SPECTRUM_ORDER, ex.fine_nodes(r.diagnostics), fs)
+        f_ind = independent_peak(method.name, x, PSEUDO_SPECTRUM_ORDER, ex.fine_nodes(r.diagnostics), fs)
         slack = ex.REFINE_STEP_HZ + ex.EPS * f_max
         assert abs(r.f_hat - f_ind) <= slack, (r.f_hat, f_ind)
         assert abs(r.f_hat - truth) <= abs(f_ind - truth) + slack, (r.f_hat, f_ind, truth)

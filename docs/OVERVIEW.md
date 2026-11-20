@@ -36,7 +36,7 @@ The heavy numerical steps (FFT, CZT, convolution, SVD, matrix products) call Sci
 
 - All CAF methods (`fft-zeropad`, `czt`, `filterbank-overlap-save`, `filterbank-scipy`, `block-decim` with `d=1`) give the same CAF as the direct sum from the definition.
 - Noiseless signals are recovered to numerical precision; noisy signals are compared with the Cramér–Rao bound [11, 12] by Monte-Carlo.
-- Capon and MUSIC agree with the independent `Spectrum` library [13] (optional extra `validation`) to numerical precision for the same covariance matrix.
+- Capon and MUSIC agree with the independent `Spectrum` library [13] (a dev dependency of the tests) to numerical precision for the same covariance matrix.
 
 ## Known limitations
 
@@ -46,7 +46,7 @@ Found in the sanity tests (`tests/sanity/`); they matter when choosing parameter
 - **Refiners pick the lag with the unpadded coarse stage.** For MSK with a shift between FFT bins that lag curve is flat and scalloping can move its maximum by up to 2 samples; the grid methods find the lag from the fine grid.
 - **`parabolic-interp`** on an unpadded spectrum is biased by up to 0.234 bin without noise; on a fine grid the bias is negligible.
 - **`three-bin-interp`:** `jacobsen` and `candan` assume a tone that fills the whole frame (error below 5e-6 bin, but about 0.006 bin at 96% coverage and 0.14 bin at 75%); `logparabola` is exact only for a Gaussian peak (bias up to 0.166 bin on a rectangular-window spectrum).
-- **`capon-burg`** gives a divide-by-zero warning for a noise-free pure tone; finite SNR is assumed.
+- **`capon-burg` on a noise-free tone.** A tone is predicted exactly, so the Burg fit's prediction-error power is 0 or rounding noise and the Capon spectrum divides by it; the Spectrum library has the same limit (its `arburg` raises a `ValueError` for more than half of noise-free tones). `capon-burg` uses the plain Burg fit and agrees with Spectrum's `minvar` to rounding wherever Spectrum returns a result (tests: `tests/test_capon_burg_noiseless.py`). Only if the plain fit breaks down is it repeated with a small ridge (`BURG_FALLBACK_RIDGE` = 1e-8, found by trying values, not derived), so the peak stays at the tone instead of NaN. At very high SNR (above about 90 dB) the spectrum values of the plain fit are limited by rounding, as in Spectrum; the peak position stays right.
 - **`capon-sample` and `music`** at the order `p = 0.05 N` cost about `p^2 * F` operations (a few seconds per call at `N = 10000`, `F = 12001`) and use the autocorrelation of one record: two tones half a resolution cell apart (0.5 fs/N) are not resolved at N = 256, 30 dB.
 
 ## References

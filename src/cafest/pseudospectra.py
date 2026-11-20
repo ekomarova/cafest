@@ -45,15 +45,29 @@ def capon_pseudospectrum(cov: np.ndarray, freqs: np.ndarray, fs: float) -> np.nd
     return 1.0 / den
 
 
-def burg(x: np.ndarray, order: int) -> tuple[np.ndarray, float]:
-    """Complex Burg recursion: AR polynomial a[0..order] (a[0] = 1) and the final prediction-error power."""
+# Ridge (relative to the signal energy) for when the plain Burg fit breaks down: a noise-free tone is predicted
+# exactly, so the error power is 0 or rounding noise and the Capon spectrum divides by it. Spectrum's arburg has the
+# same limit. The value 1e-8 was found by trying 1e-6..1e-13 (peak height error below 2e-4), it is not derived.
+BURG_FALLBACK_RIDGE = 1e-8
+
+
+def burg(x: np.ndarray, order: int, ridge: float = 0.0) -> tuple[np.ndarray, float]:
+    """Complex Burg recursion: AR polynomial a[0..order] (a[0] = 1) and the final prediction-error power.
+
+    With the default `ridge` = 0 this is the plain recursion (the same fit as the Spectrum library's arburg). A
+    positive `ridge` (relative to the signal energy) is added to the denominator of every reflection coefficient, so
+    that a noise-free tone gives a small positive error power instead of 0; it also changes noisy fits slightly.
+    """
+    if ridge < 0.0:
+        raise ValueError(f"ridge must be >= 0, got {ridge}")
     x = np.asarray(x, dtype=np.complex128)
     a = np.array([1.0 + 0j])
     p_err = float(np.mean(np.abs(x) ** 2))
     ef, eb = x[1:].copy(), x[:-1].copy()
+    lam = ridge * float(np.sum(np.abs(ef) ** 2 + np.abs(eb) ** 2))
     for _ in range(order):
         num = np.sum(ef * np.conj(eb))
-        den = np.sum(np.abs(ef) ** 2 + np.abs(eb) ** 2)
+        den = np.sum(np.abs(ef) ** 2 + np.abs(eb) ** 2) + lam
         k = -2.0 * num / den
         a = np.concatenate([a, [0.0]])
         a = a + k * np.conj(a[::-1])
@@ -74,6 +88,23 @@ def capon_from_burg(a: np.ndarray, p_err: float, freqs: np.ndarray, fs: float) -
     e = np.exp(-2j * np.pi * (freqs[:, None] * k[None, :]) / fs)  # (F, m-1)
     s = psi[0].real + 2.0 * (e @ psi[1:, None])[:, 0].real
     return 1.0 / s
+
+
+def capon_burg_pseudospectrum(x: np.ndarray, p: int, freqs: np.ndarray, fs: float) -> np.ndarray:
+    """Capon spectrum from a Burg AR fit of order p - 1 (matrix size p), evaluated at `freqs` (Hz).
+
+    The fit is the plain Burg recursion, the same as Spectrum's (agreement to rounding). Only if it breaks down (error
+    power not positive, or the spectrum not finite and positive) is it repeated with BURG_FALLBACK_RIDGE. There is no
+    switching threshold: at very high SNR the plain spectrum values are limited by rounding, the peak position is not.
+    """
+    with np.errstate(all="ignore"):  # a failed plain fit is detected below, not through warnings
+        a, p_err = burg(x, p - 1)
+        if p_err > 0.0:
+            pk = capon_from_burg(a, p_err, freqs, fs)
+            if np.all(np.isfinite(pk)) and np.all(pk > 0.0):
+                return pk
+    a, p_err = burg(x, p - 1, BURG_FALLBACK_RIDGE)
+    return capon_from_burg(a, p_err, freqs, fs)
 
 
 # ------------------------------------------------------------------ MUSIC

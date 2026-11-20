@@ -21,7 +21,6 @@ from sanity_common import (
     lag_product,
     pair,
     run,
-    snr_for,
 )
 
 from cafest import GridSpec
@@ -35,7 +34,7 @@ NODE_TEST_LEN = 3000
 @pytest.mark.parametrize("shift", [0.0, 200.0, 1000.0, 5000.0, 9000.0])
 @pytest.mark.parametrize("method", ALL_METHODS, ids=repr)
 def test_shift_on_node(method, shift):
-    s1, s2 = pair("msk", NODE_TEST_LEN, shift=shift, snr_db=snr_for(method), seed=fixed_seed(3, int(shift)))
+    s1, s2 = pair("msk", NODE_TEST_LEN, shift=shift, seed=fixed_seed(3, int(shift)))
     r = run(method, s1, s2, SIGNED_GRID_10HZ)
     # every shift is a node of the 10 Hz grid and of the 200 Hz bins
     assert_node(method, r, s1, s2, shift, SIGNED_GRID_10HZ.f_max)
@@ -57,7 +56,7 @@ def _shifts():
 def _est_curve(method, tag):
     out = []
     for i, f0 in enumerate(_shifts()):
-        s1, s2 = pair("msk", BETWEEN_LEN, shift=f0, snr_db=snr_for(method), seed=fixed_seed(4, i))
+        s1, s2 = pair("msk", BETWEEN_LEN, shift=f0, seed=fixed_seed(4, i))
         out.append(run(method, s1, s2, GRID_100HZ, **({"k": 1} if method.id == "fft-unpadded" else {})).f_hat)
     f = np.array(out)
     return f
@@ -144,7 +143,7 @@ def test_between_nodes_hierarchical(method):
 @pytest.mark.parametrize("method", PSEUDO_SPECTRUM_METHODS, ids=repr)
 def test_between_nodes_pseudo_spectrum_methods(method):
     for i, f0 in enumerate(_shifts()):
-        s1, s2 = pair("msk", BETWEEN_LEN, shift=f0, snr_db=snr_for(method), seed=fixed_seed(4, i))
+        s1, s2 = pair("msk", BETWEEN_LEN, shift=f0, seed=fixed_seed(4, i))
         r = run(method, s1, s2, GRID_100HZ)
         assert_node(method, r, s1, s2, f0, GRID_100HZ.f_max)
 
@@ -211,7 +210,6 @@ def test_delay_and_shift_together(method, mod, shift):
         DELAY_SHIFT_LEN,
         delay=DELAY_SAMPLES,
         shift=shift,
-        snr_db=snr_for(method),
         seed=fixed_seed(5, int(shift)),
         fs=SAMPLE_RATE_LOW_HZ,
         ext=LAG_MARGIN,

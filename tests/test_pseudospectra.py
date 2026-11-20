@@ -1,20 +1,20 @@
 """Capon (capon-burg) and MUSIC (music) numerics against the independent Spectrum library and analytic controls.
 
-Spectrum is a dev extra (pip install cafest[validation]); tools/experiments/compare_with_spectrum.py prints the full
-comparison table
-(its output goes to docs/logs/). The two formulations differ in the points listed in the comments of the tests below.
+Spectrum is a dev dependency (the `dev` group in pyproject.toml); tools/experiments/compare_with_spectrum.py prints
+the full comparison table (its output goes to docs/logs/). The two formulations differ in the points listed in the
+comments of the tests below.
 """
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 import numpy as np
 import pytest
+from spectrum import arburg, music
 
 from cafest import pseudospectra as sp
-
-spectrum = pytest.importorskip("spectrum")
-import sys  # noqa: E402
-from pathlib import Path  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "experiments"))
 import compare_with_spectrum as cws  # noqa: E402
@@ -48,8 +48,6 @@ def test_capon_burg_form_identical_to_spectrum_minvar(n, fr, snr):
     x = cws.tones(n, fr, snr, seed=n + int(snr))
     f, pm = cws.spectrum_minvar(x, P)
     a, perr = sp.burg(x, P - 1)
-    from spectrum import arburg
-
     a_ref, p_ref, _ = arburg(x, P - 1)
     np.testing.assert_allclose(a[1:], a_ref, rtol=1e-9, atol=1e-9)  # our Burg = Spectrum's
     assert perr == pytest.approx(p_ref, rel=1e-9)
@@ -79,8 +77,6 @@ def test_spectrum_music_axis_quirk_is_documented():
     """Spectrum 0.10.0: the non-negative half of the MUSIC output axis is shifted by one bin (DC missing)."""
     n = np.arange(512)
     x = np.exp(2j * np.pi * 0.25 * n) + 1e-3 * np.random.default_rng(1).standard_normal(512)
-    from spectrum import music
-
     psd, _ = music(x, P, NSIG=1, NFFT=4096)
     i = int(np.argmax(psd))
     assert i == 3071 and i / 4096 - 0.5 != pytest.approx(0.25)  # naive axis reads 0.249756, effective axis 0.25

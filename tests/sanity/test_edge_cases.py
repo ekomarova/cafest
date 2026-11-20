@@ -16,7 +16,6 @@ from sanity_common import (
     fixed_seed,
     pair,
     run,
-    snr_for,
 )
 
 import cafest
@@ -27,7 +26,7 @@ SIGNAL_LEN = 3000
 @pytest.mark.parametrize("shift", [0.0, 10e3, -5000.0])
 @pytest.mark.parametrize("method", ALL_METHODS, ids=repr)
 def test_shift_at_zero_band_edge_and_negative(method, shift):
-    s1, s2 = pair("msk", SIGNAL_LEN, shift=shift, snr_db=snr_for(method), seed=fixed_seed(7, int(abs(shift))))
+    s1, s2 = pair("msk", SIGNAL_LEN, shift=shift, seed=fixed_seed(7, int(abs(shift))))
     r = run(method, s1, s2, SIGNED_GRID_10HZ)
     assert_node(method, r, s1, s2, shift, SIGNED_GRID_10HZ.f_max)
 
@@ -43,7 +42,7 @@ def test_parabolic_interp_at_the_band_edge_stays_on_the_grid(base):
 @pytest.mark.parametrize("d", [20, -20])
 @pytest.mark.parametrize("method", ALL_METHODS, ids=repr)
 def test_delay_at_the_edge_of_the_lag_window(method, d):
-    s1, s2 = pair("msk", 1000, delay=d, snr_db=snr_for(method), seed=fixed_seed(7, 2), ext=20)
+    s1, s2 = pair("msk", 1000, delay=d, seed=fixed_seed(7, 2), ext=20)
     r = run(method, s1, s2, GRID_100HZ, lags=(0, 40))
     assert r.tau_hat == d + 20
 
@@ -65,7 +64,7 @@ def _node(method: MethodConfig, n: int) -> float:
 def test_small_and_odd_lengths(method, n):
     shift = _node(method, n)
     g = GRID_100HZ
-    s1, s2 = pair("msk", n, shift=shift, snr_db=snr_for(method), seed=fixed_seed(7, 4, n))
+    s1, s2 = pair("msk", n, shift=shift, seed=fixed_seed(7, 4, n))
     r = run(method, s1, s2, g)
     assert_node(method, r, s1, s2, shift, g.f_max)
 
