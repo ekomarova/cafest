@@ -6,6 +6,7 @@ dist/
 __pycache__/
 .pytest_cache/
 .DS_Store
+.ruff_cache/
 
 # no lock file: dependencies are resolved to the latest versions on every build
 uv.lock
@@ -20,6 +21,7 @@ docs/*
 legacy/
 tests/golden/
 tools/legacy/
+results/
 
 # sanity notes (local)
 tests/sanity/EXPECTATIONS.md
