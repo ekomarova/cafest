@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import numpy as np
-import pytest
 from scipy import integrate, stats
 from scipy.stats import norm
+from spectrum import arburg
+
+from reference.capon_burg_ref import capon_burg_ref
 
 EPS = float(np.finfo(np.float64).eps)
 
@@ -193,12 +195,21 @@ def _ar_covariance(a: np.ndarray, sigma2: float) -> np.ndarray:
 
 
 def capon_burg_spectrum(x: np.ndarray, p: int, freqs: np.ndarray, fs: float) -> np.ndarray:
-    """Capon spectrum 1 / (e^H T^-1 e) of the covariance implied by a Burg AR fit (Spectrum library, optional)."""
-    arburg = pytest.importorskip("spectrum").arburg
+    """Capon spectrum 1 / (e^H T^-1 e) of the covariance implied by a Burg AR fit (Spectrum library).
+
+    For signals with noise only: on a noise-free tone Spectrum's error power is rounding noise and arburg raises a
+    ValueError for more than half of the signals (see capon_burg_spectrum_noise_free).
+    """
     a_tail, sigma2, _ = arburg(x, p - 1)
     t = _ar_covariance(np.concatenate([[1.0 + 0j], a_tail]), float(sigma2))
     e = _steering(freqs, p, fs)
     return 1.0 / np.real(np.einsum("if,ij,jf->f", np.conj(e), np.linalg.inv(t), e))
+
+
+def capon_burg_spectrum_noise_free(x: np.ndarray, p: int, freqs: np.ndarray, fs: float, ridge: float) -> np.ndarray:
+    """The same spectrum with the ridge of the package, from reference/capon_burg_ref.py (explicit sample loops,
+    Yule-Walker covariance, matrix inverse); it is checked against Spectrum's arburg on noisy signals."""
+    return capon_burg_ref(x, p, freqs, fs, ridge=ridge)
 
 
 def music_rounding_bound(x: np.ndarray, p: int, nsig: int, freqs: np.ndarray, fs: float) -> float:
@@ -222,12 +233,21 @@ def fine_nodes(diagnostics: dict, step: float = REFINE_STEP_HZ) -> np.ndarray:
     return diagnostics["coarse_hz"] + step * np.arange(-half, half + 1)
 
 
-def pseudo_spectrum_peak(name: str, x: np.ndarray, order: int, nodes: np.ndarray, fs: float) -> float:
-    """Peak of the independent pseudo-spectrum of method `name` on `nodes` (one tone)."""
+def pseudo_spectrum_peak(
+    name: str, x: np.ndarray, order: int, nodes: np.ndarray, fs: float, burg_ridge: float | None = None
+) -> float:
+    """Peak of the independent pseudo-spectrum of method `name` on `nodes` (one tone).
+
+    capon-burg: with `burg_ridge` None the signal must have noise and Spectrum's Burg fit is used; otherwise the
+    noise-free reference with that ridge.
+    """
     if name == "capon-sample":
         s = capon_sample_spectrum(x, order, nodes, fs)
     elif name == "capon-burg":
-        s = capon_burg_spectrum(x, order, nodes, fs)
+        if burg_ridge is None:
+            s = capon_burg_spectrum(x, order, nodes, fs)
+        else:
+            s = capon_burg_spectrum_noise_free(x, order, nodes, fs, burg_ridge)
     elif name == "music":
         s = music_spectrum(x, order, 1, nodes, fs)
     else:

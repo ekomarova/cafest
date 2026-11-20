@@ -15,7 +15,6 @@ from sanity_common import (
     lag_product,
     pair,
     run,
-    snr_for,
 )
 
 from reference.direct import caf_direct
@@ -53,7 +52,7 @@ def _tol(method: MethodConfig, *pairs) -> float:
 
 
 def _base(method, shift=TONE_SHIFT_HZ, delay=0.0, case=0, mod="msk"):
-    return pair(mod, SIGNAL_LEN, delay=delay, shift=shift, snr_db=snr_for(method), seed=fixed_seed(6, case))
+    return pair(mod, SIGNAL_LEN, delay=delay, shift=shift, seed=fixed_seed(6, case))
 
 
 @pytest.mark.parametrize("phi", [0.7, 2.5, -1.3])

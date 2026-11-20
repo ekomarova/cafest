@@ -13,11 +13,8 @@ license-files = ["LICENSE"]
 authors = [{ name = "Evseniia Komarova" }]
 dependencies = ["numpy", "scipy"]
 
-[project.optional-dependencies]
-validation = ["spectrum"]
-
 [dependency-groups]
-dev = ["pytest", "pyperf"]
+dev = ["pytest", "pyperf", "spectrum"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cafest"]

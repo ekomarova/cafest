@@ -86,8 +86,7 @@ def _capon_burg(
             pk = pseudospectra.capon_pseudospectrum(rm, freqs, grid.fs)
     elif acm == "burg":
         with stages("mid"):
-            a, perr = pseudospectra.burg(x, p - 1)
-            pk = pseudospectra.capon_from_burg(a, perr, freqs, grid.fs)
+            pk = pseudospectra.capon_burg_pseudospectrum(x, p, freqs, grid.fs)
     else:
         raise ValueError("acm must be 'sample' or 'burg'")
     with stages("post"):
