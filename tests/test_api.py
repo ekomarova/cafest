@@ -84,3 +84,24 @@ def test_unknown_parameter_is_rejected_by_every_method():
     for name in cafest.list_methods():
         with pytest.raises(TypeError, match="no_such_parameter"):
             cafest.estimate(name, p.ref, p.rx, g, no_such_parameter=1)
+
+
+@pytest.mark.parametrize(
+    "ref_shape,rx_shape",
+    [((2, 100), (2, 100)), ((2, 100), (100,)), ((100,), (2, 100)), ((100, 1), (100, 1)), ((), ())],
+)
+@pytest.mark.parametrize("lags", [None, (0, 5)])
+def test_signals_that_are_not_one_dimensional_are_rejected_by_every_method(ref_shape, rx_shape, lags):
+    g = GridSpec(600e3, 0.0, 3000.0, 100.0)
+    ref, rx = np.ones(ref_shape, complex), np.ones(rx_shape, complex)
+    for name in cafest.list_methods():
+        # the message names both shapes, so the offending input can be found
+        with pytest.raises(ValueError, match="must be 1-D") as err:
+            cafest.estimate(name, ref, rx, g, lags=lags)
+        assert str(ref_shape) in str(err.value) and str(rx_shape) in str(err.value), name
+
+
+def test_nested_lists_are_rejected_as_not_one_dimensional():
+    g = GridSpec(600e3, 0.0, 3000.0, 100.0)
+    with pytest.raises(ValueError, match="must be 1-D"):
+        cafest.estimate("czt", [[1.0, 2.0], [3.0, 4.0]], [[1.0, 2.0], [3.0, 4.0]], g)

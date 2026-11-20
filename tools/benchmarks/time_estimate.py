@@ -1,5 +1,5 @@
-"""Time per call of the expensive refinement methods at the frozen orders (to estimate the time budget of a full
-evaluation). Run in a fresh process per thread setting: python tools/benchmarks/time_estimate.py [workers]"""
+"""Time per call of the expensive refinement methods at the default orders (to estimate the time budget of a full
+benchmark run). Run in a fresh process per thread setting: python tools/benchmarks/time_estimate.py [workers]"""
 
 from __future__ import annotations
 

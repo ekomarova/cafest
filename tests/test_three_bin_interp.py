@@ -1,6 +1,6 @@
-"""three-bin-interp: standard three-bin interpolation formulas (Candan 2011, Table I), checked by
-independent transcription,
-asymptotics and the noiseless-bias magnitudes read from Candan's Fig. 2 (approximate)."""
+"""three-bin-interp: the standard three-bin interpolation formulas (Jacobsen; Candan 2011), checked by an independent
+transcription, by their asymptotics and by the noiseless-bias magnitudes read off the bias plot in Candan 2011
+(approximate)."""
 
 from __future__ import annotations
 
@@ -22,13 +22,15 @@ def _bins(n, d, k0=3):
     return r[j - 1], r[j], r[j + 1], (k0 + d) - j
 
 
-def test_formulas_equal_a_literal_transcription_of_table_i():
+def test_formulas_equal_a_literal_transcription_of_the_published_formulas():
     rng = np.random.default_rng(1)
     for _ in range(50):
         rm, r0, rp = rng.standard_normal(3) + 1j * rng.standard_normal(3)
         n = int(rng.integers(4, 2000))
-        jac = np.real((rm - rp) / (2 * r0 - rm - rp))  # Table I, Jacobsen
-        can = np.tan(np.pi / n) / (np.pi / n) * np.real((rm - rp) / (2 * r0 - rm - rp))  # Table I, Candan
+        jac = np.real((rm - rp) / (2 * r0 - rm - rp))  # Jacobsen offset
+        can = (
+            np.tan(np.pi / n) / (np.pi / n) * np.real((rm - rp) / (2 * r0 - rm - rp))
+        )  # Candan offset: Jacobsen scaled by tan(pi/N)/(pi/N)
         assert jacobsen_offset(rm, r0, rp) == pytest.approx(jac, rel=1e-13)
         assert candan_offset(rm, r0, rp, n) == pytest.approx(can, rel=1e-13)
 
@@ -49,9 +51,9 @@ def test_jacobsen_bias_falls_as_one_over_n_squared_and_candan_tends_to_jacobsen(
     assert candan_offset(*_bins(4096, 0.3)[:3], 4096) == pytest.approx(jacobsen_offset(*_bins(4096, 0.3)[:3]), rel=1e-6)
 
 
-def test_noiseless_bias_magnitudes_match_candan_fig2_for_n8():
-    """Read off Fig. 2 (N = 8, log axis): Jacobsen ~1e-2..2e-2 for delta 0.25..0.45, proposed ~1e-5 at 0.05 and ~5e-3 at
-    0.45."""
+def test_noiseless_bias_magnitudes_for_n8_match_the_plot_in_candan_2011():
+    """Read off the noiseless-bias plot of Candan 2011 (N = 8, log axis): Jacobsen ~1e-2..2e-2 for delta 0.25..0.45;
+    Candan ~1e-5 at 0.05 and ~5e-3 at 0.45. The values are read by eye, hence the wide bounds."""
     jac = [abs(jacobsen_offset(*_bins(8, d)[:3]) - _bins(8, d)[3]) for d in (0.25, 0.35, 0.45)]
     assert all(5e-3 < v < 3e-2 for v in jac)
     c05 = abs(candan_offset(*_bins(8, 0.05)[:3], 8) - _bins(8, 0.05)[3])

@@ -37,6 +37,13 @@ def cx(n):
         (200, 31, 64),
         (7, 3, 5),
         (1000, 100, 255),
+        (3, 8, 16),  # signal shorter than the filter
+        (1, 5, 8),  # one-sample signal
+        (20, 5, 5),  # nfft == m: step 1, one new output per section
+        (20, 5, 6),  # nfft == m + 1: step 2
+        (16, 5, 8),  # full output length 20 is an exact multiple of the step 4: no partial last section
+        (10, 3, 64),  # one section is far longer than the whole output
+        (50, 1, 1),  # one-sample filter with nfft 1
     ],
 )
 def test_overlap_save_reference_equals_linear_convolution(nx, m, nfft):
@@ -45,6 +52,18 @@ def test_overlap_save_reference_equals_linear_convolution(nx, m, nfft):
     np.testing.assert_allclose(got, linear_conv_direct(x, h), atol=1e-10)
     np.testing.assert_allclose(got, scipy.signal.oaconvolve(x, h), atol=1e-10)
     np.testing.assert_allclose(got, scipy.signal.fftconvolve(x, h), atol=1e-10)
+
+
+def test_overlap_save_reference_equals_linear_convolution_for_random_sizes():
+    """Seeded random sizes on top of the hand-picked edge cases above; the sizes are in the failure message."""
+    rng = np.random.default_rng(np.random.SeedSequence(34))  # own generator: the shared RNG stays untouched
+    for _ in range(50):
+        nx, m = int(rng.integers(1, 200)), int(rng.integers(1, 40))
+        nfft = int(rng.integers(m, 4 * m + 64))  # nfft >= m is required by the scheme
+        x = rng.standard_normal(nx) + 1j * rng.standard_normal(nx)
+        h = rng.standard_normal(m) + 1j * rng.standard_normal(m)
+        got = overlap_save_ref(x, h, nfft)
+        np.testing.assert_allclose(got, linear_conv_direct(x, h), atol=1e-10, err_msg=f"nx={nx}, m={m}, nfft={nfft}")
 
 
 # ---- filterbank-overlap-save over ALL lags (section boundaries included) against np.convolve per filter

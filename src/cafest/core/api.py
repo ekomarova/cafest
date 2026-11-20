@@ -105,10 +105,11 @@ def _prepare_signals(ref: ArrayLike, rx: ArrayLike) -> tuple[np.ndarray, np.ndar
     copied = any(
         not (isinstance(x, np.ndarray) and x.dtype == np.complex128 and x.flags.c_contiguous) for x in (ref, rx)
     )
-    ref, rx = np.ascontiguousarray(ref, dtype=np.complex128), np.ascontiguousarray(rx, dtype=np.complex128)
+    ref, rx = np.asarray(ref, dtype=np.complex128), np.asarray(rx, dtype=np.complex128)
+    # Check before np.ascontiguousarray: it turns a 0-d scalar into a 1-element array and would hide the error.
     if ref.ndim != 1 or rx.ndim != 1:
         raise ValueError(f"ref and rx must be 1-D, got shapes {ref.shape} and {rx.shape}")
-    return ref, rx, copied
+    return np.ascontiguousarray(ref), np.ascontiguousarray(rx), copied
 
 
 def _search_lags(
@@ -149,7 +150,9 @@ def estimate(
     """Estimate the frequency shift of `rx` relative to `ref`.
 
     CAF(lag, f) = sum_k rx[k + lag] * conj(ref[k]) * exp(-2j*pi*f*k/fs), so a positive shift gives a positive f_hat.
-    `grid` is in Hz, ends included.
+    `grid` (a `GridSpec`) holds the frequencies to search, in Hz, ends included, and the sampling rate `grid.fs` of
+    `ref` and `rx`. There is no separate sampling-rate argument: if `grid.fs` differs from the real rate of the
+    signals, the result is in wrong Hz and no error is raised.
 
     Without `lags` the delay is known: `ref` and `rx` have equal length and are aligned. With `lags=(lo, hi)` the
     integer lags in that window are searched (rx is zero-extended and may be longer than `ref`) and the result has

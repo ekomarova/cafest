@@ -39,8 +39,10 @@ def crlb_a_numeric(
     extra: list[np.ndarray] | None = None,
     with_amplitude: bool = True,
 ) -> float:
-    """Scenario (a): var(omega) [rad^2/sample^2] for mu[n] = a template[n] exp(j(omega n + phi)); nuisance: phi, a,
-    `extra`."""
+    """Known clean reference: var(omega) [rad^2/sample^2] for mu[n] = a template[n] exp(j(omega n + phi)).
+
+    Nuisance parameters: phi, a, `extra`.
+    """
     n = np.arange(template.shape[0], dtype=np.float64)
     mu = amplitude * template * np.exp(1j * (omega * n + phi))
     d = [1j * n * mu, 1j * mu]
@@ -57,7 +59,7 @@ def delay_derivative(make_template: Callable[[float], np.ndarray], delay: float,
 
 
 def crlb_b_numeric(signal: np.ndarray, sigma2_1: float, sigma2_2: float, omega: float = 0.0, phi: float = 0.0) -> float:
-    """Scenario (b): both channels noisy, the signal s[n] is an unknown complex nuisance vector (2N real parameters).
+    """Both channels noisy: the signal s[n] is an unknown complex nuisance vector (2N real parameters).
 
     x1 = s + w1, x2 = s exp(j(omega n + phi)) + w2.  Returns var(omega) [rad^2/sample^2].
     """
@@ -83,6 +85,8 @@ def t_rms(envelope: np.ndarray, fs: float) -> float:
 
 
 def tone_var_from_trms_hz2(t_rms_s: float, n: int, snr: float) -> float:
-    """Scenario (a) in the T_rms form: sigma_f^2 = 1 / (2 (2 pi)^2 T_rms^2 N SNR)  [Hz^2]; equals 6 fs^2/((2pi)^2 SNR
-    N^3) for T_rms = N/(sqrt(12) fs)."""
+    """Known clean reference in the T_rms form: sigma_f^2 = 1 / (2 (2 pi)^2 T_rms^2 N SNR)  [Hz^2].
+
+    Equals 6 fs^2/((2pi)^2 SNR N^3) for T_rms = N/(sqrt(12) fs).
+    """
     return 1.0 / (2.0 * (2.0 * np.pi) ** 2 * t_rms_s**2 * n * snr)

@@ -31,10 +31,10 @@ def report(n, snr_db, noisy, reps):
     err = run(n, snr_db, noisy, reps)
     v = float(np.mean(err**2))
     if noisy == "rx":
-        b = {"CRB (a)": crlb.tone_std_hz(FS, n, snr_db)}
+        b = {"CRB": crlb.tone_std_hz(FS, n, snr_db)}
     else:
         b = {
-            "CRB det (b)": crlb.det_std_hz(FS, n, snr_db, snr_db),
+            "CRB det": crlb.det_std_hz(FS, n, snr_db, snr_db),
             "cross-term form": crlb.cross_term_form_std_hz(FS, n, snr_db, snr_db),
         }
     se = np.sqrt(2.0 / (reps - 1))

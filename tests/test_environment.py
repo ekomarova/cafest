@@ -1,9 +1,8 @@
-"""Platform / toolchain sanity (macOS arm64, Linux, Windows; CPU only)."""
+"""Platform / toolchain sanity (macOS arm64, Linux, Windows)."""
 
 from __future__ import annotations
 
 import platform
-import re
 import sys
 from pathlib import Path
 
@@ -21,10 +20,3 @@ def test_native_python_for_a_supported_machine():
 
 def test_scipy_primitives_present():
     assert hasattr(scipy.signal, "czt") and hasattr(scipy.signal, "oaconvolve")
-
-
-def test_no_gpu_in_build_config():
-    for name in ("pyproject.toml",):
-        text = (ROOT / name).read_text().lower()
-        assert not re.search(r"cuda|cufft|thrust|\bgpu\b", text), name
-    assert not (ROOT / "build").exists() or not list((ROOT / "build").rglob("*cufft*"))

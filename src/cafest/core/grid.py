@@ -10,7 +10,11 @@ import scipy.fft
 
 @dataclass(frozen=True)
 class GridSpec:
-    """Frequency grid in Hz, both ends included: f_k = f_min + k*df, sampling rate fs."""
+    """Frequencies to search, in Hz, both ends included: f_k = f_min + k*df.
+
+    `fs` is the sampling rate of the signals passed to `cafest.estimate` (the only place it is given), `f_min` and
+    `f_max` bound the search band, `df` is the step between grid points.
+    """
 
     fs: float
     f_min: float

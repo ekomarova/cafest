@@ -1,8 +1,7 @@
-"""Dev-set scan of the matrix order fraction p/N for capon-burg (Burg), capon-sample and music (the selection rule was
-fixed before this run).
+"""Scan of the matrix order fraction p/N for capon-burg (Burg), capon-sample and music.
 
-Paired data: every configuration sees the same realisations. Dev seed 777 (never used by the evaluation runs).
-score(p/N) = mean over SNR of RMSE / CRB(a). Writes docs/logs/order_scan_dev.{json,txt}.
+Paired data: every configuration sees the same realisations. Seed 777 is used only here, not in the benchmark runs.
+score(p/N) = mean over SNR of RMSE / CRB (known clean reference). Writes docs/logs/order_scan_dev.{json,txt}.
 """
 
 from __future__ import annotations

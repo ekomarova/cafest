@@ -63,9 +63,8 @@ def test_fft_unpadded_nodes_between_bins_and_interpolation():
     e0 = np.array([abs(_est("fft-unpadded", s, g, k=k) - s) for s in shifts])
     e2 = np.array([abs(_est("parabolic-interp", s, g, base="fft-unpadded", k=k) - s) for s in shifts])
     assert e0.max() <= bin_hz / 2 + 1e-9
-    # Parabolic interpolation of |A| on a rectangular-window (unpadded) spectrum is biased: measured max ~0.23 bin
-    # (an inherent property of parabolic interpolation of |A| on an unpadded, rectangular-window spectrum, which is
-    # biased); it is still clearly better than the bin step.
+    # Parabolic interpolation of |A| on an unpadded (rectangular-window) spectrum is inherently biased: the measured
+    # maximum error is about 0.23 bin, still clearly better than the bin step.
     assert e2.max() < 0.25 * bin_hz and e2.max() < 0.6 * e0.max()
 
 
