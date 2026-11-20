@@ -17,6 +17,22 @@ estimate(method, ref, rx, grid, *, lags=None, keep_caf=False, **params) -> Resul
 | `keep_caf` | keep the computed CAF in `Result.caf` |
 | `**params` | method parameters (below) |
 
+## `GridSpec`
+
+```
+GridSpec(fs, f_min, f_max, df)
+```
+
+All four numbers are in Hz. The grid points are `f_min, f_min + df, ..., f_max` (both ends included, so `(f_max - f_min) / df` must be an integer).
+
+| field | meaning |
+|---|---|
+| `fs` | sampling rate of `ref` and `rx` |
+| `f_min`, `f_max` | band to search |
+| `df` | step of the grid; the methods that return the CAF on the grid cannot be more accurate than this step |
+
+`estimate` has no separate sampling-rate argument: `grid.fs` is the only place it is given. It must equal the real sampling rate of your signals; otherwise the result is in wrong Hz and no error is raised. Some methods restrict the grid (for example `fft-zeropad` needs `fs/df` to be an integer); see the table of methods below.
+
 Sign convention: `A(tau, f) = sum_k rx[k + tau] * conj(ref[k]) * exp(-2j*pi*f*k/fs)`, so a positive shift of `rx` gives a positive `f_hat`; `rx` is zero-extended outside `[0, len(rx))`. Inputs are converted to `complex128`.
 
 ## `Result`

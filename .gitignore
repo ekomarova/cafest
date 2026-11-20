@@ -18,10 +18,6 @@ docs/*
 
 # local-only: original code and the audit of it
 legacy/
-tests/test_legacy_compat.py
-tests/test_gpu_indexing_emulation.py
-reference/legacy_compat.py
-reference/legacy_gpu_emul.py
 tests/golden/
 tools/legacy/
 

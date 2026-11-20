@@ -17,7 +17,7 @@ rows = list(csv.DictReader(open("docs/logs/block_decim_study.csv")))
 shifts = sorted({float(r["shift_hz"]) for r in rows})
 fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), facecolor=SURFACE)
 for ax, key, title, ylab in (
-    (axes[0], "rmse_over_crb", "Estimation error vs CRB", "RMSE / CRB (scenario a)"),
+    (axes[0], "rmse_over_crb", "Estimation error vs CRB", "RMSE / CRB (known clean reference)"),
     (axes[1], "amp_ratio_vs_d1", "Peak amplitude loss from block summation", "|A_d| / |A_1|"),
 ):
     ax.set_facecolor(SURFACE)
@@ -49,7 +49,7 @@ for ax, key, title, ylab in (
 axes[0].axhline(1.0, color=MUTED, lw=1, ls="--")
 axes[1].legend(frameon=False, labelcolor=INK, fontsize=9, loc="lower left")
 fig.suptitle(
-    "block-decim block decimation: N = 10000, fs = 600 kHz, SNR 10 dB, known delay, R = 300 (dev seeds)",
+    "block-decim block decimation: N = 10000, fs = 600 kHz, SNR 10 dB, known delay, R = 300 (fixed seeds)",
     color=INK,
     fontsize=11,
     x=0.01,

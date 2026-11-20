@@ -141,6 +141,6 @@ def test_svd_and_eigh_give_the_same_noise_projector():
     np.testing.assert_allclose(n1 @ n1.conj().T, n2 @ n2.conj().T, atol=1e-10)
 
 
-def test_threshold_rule_f59_signal_dimension():
+def test_threshold_rule_signal_dimension():
     s = np.array([100.0, 80.0, 1.0, 1.0, 1.0, 1.0])
     assert sp.signal_dimension(s, 0.3) == 2 and sp.signal_dimension(s, 0.9) == 1 and sp.signal_dimension(s, 0.0) == 6

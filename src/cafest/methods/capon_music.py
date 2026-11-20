@@ -45,7 +45,7 @@ CODE_VARIANT_ORDER_DIVISOR = {
 
 def _order(method: str, n: int, order: int | None, order_frac: float | None, code_variant: bool) -> int:
     """Matrix order: explicit `order`; else round(order_frac * N); else the earlier implementation's constant if
-    code_variant; else the frozen fraction."""
+    code_variant; else the default fraction of N."""
     if order is not None:
         return int(order)
     if order_frac is not None:

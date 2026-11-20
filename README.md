@@ -28,6 +28,15 @@ print(cafest.estimate("hierarchical", pair.ref, pair.rx, grid).f_hat)  # 2345.54
 
 The true shift is 2345.6 Hz. All methods share the call `cafest.estimate(...)`, so they can be run on the same data and compared. The figure is made by `tools/docs/plot_readme_figure.py`.
 
+### Your own signals
+
+`ref` and `rx` can be any 1-D complex arrays, not only those made by `cafest.signals`. The sampling rate is given in the grid: `GridSpec(fs=...)` must be the real sampling rate of your signals, otherwise the result is in wrong Hz.
+
+```python
+grid = GridSpec(fs=250e3, f_min=0.0, f_max=3000.0, df=1.0)   # signals sampled at 250 kHz, search 0..3000 Hz
+print(cafest.estimate("fft-zeropad", ref, rx, grid).f_hat)    # ref, rx: your arrays of equal length
+```
+
 ## Who it is for
 
 - Researchers and students in passive radar, GNSS and sonar who need to choose or compare CAF-based frequency-shift estimators.
@@ -36,6 +45,8 @@ The true shift is 2345.6 Hz. All methods share the call `cafest.estimate(...)`, 
 ## What it does and does not do
 
 It covers the estimation stage: given a reference and a received signal (and, for an unknown delay, a window of lags) it returns the frequency shift in Hz. Pre-processing (clutter and direct-signal suppression), detection (CFAR), tracking and several targets are outside the package. CPU only.
+
+The input is one pair of 1-D signals. Several channels, batches of pairs or 2-D signals are not supported (`estimate` raises `ValueError` for an array that is not 1-D); to process many pairs, call `estimate` in a loop.
 
 ## Methods
 

@@ -1,7 +1,7 @@
 """three-bin-interp: three-bin frequency interpolation on the unpadded spectrum of fft-unpadded.
 
-Variants: jacobsen (Jacobsen and Kootsookos 2007, as quoted in Candan 2011, Table I), candan (Candan 2011, Table I:
-the Jacobsen offset scaled by tan(pi/N)/(pi/N)) and logparabola (a parabola through ln|R|, exact for a Gaussian peak).
+Variants: jacobsen (Jacobsen and Kootsookos 2007, as quoted in Candan 2011), candan (Candan 2011: the Jacobsen
+offset scaled by tan(pi/N)/(pi/N)) and logparabola (a parabola through ln|R|, exact for a Gaussian peak).
 The offset delta is in bins of the N-point DFT of the K-block sums (N = floor(len/K)): f = f[k] + delta * fs/(K N).
 The formulas assume a rectangular window and an N-point DFT of N samples without zero padding, so they are applied to
 fft-unpadded only.

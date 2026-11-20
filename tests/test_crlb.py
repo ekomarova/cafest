@@ -26,11 +26,12 @@ def test_scaling_with_snr_and_n():
 
 
 def test_control_value_for_the_default_scale():
-    # N = 10000, fs = 600 kHz, 10 dB: 0.0740 Hz with sigma^2 = E|w|^2 (the planning note said ~0.1 Hz: that is the
-    # factor-12 convention)
+    # N = 10000, fs = 600 kHz, 10 dB: 0.0740 Hz with sigma^2 = E|w|^2. If sigma^2 were the variance of one real
+    # component (constant 12 instead of 6), the same case would give about 0.1 Hz.
     s = crlb.tone_std_hz(FS, 10000, 10.0)
     assert s == pytest.approx(0.07397, abs=1e-5)
-    assert np.sqrt(2.0) * s == pytest.approx(0.1046, abs=1e-4)  # the factor-12 value, for the record
+    # the value for the other noise-variance convention (constant 12)
+    assert np.sqrt(2.0) * s == pytest.approx(0.1046, abs=1e-4)
 
 
 def test_numeric_fim_equals_tone_formula_for_constant_envelope():
@@ -73,12 +74,12 @@ def test_b_numeric_matches_deterministic_closed_form_and_limits():
     for r1, r2 in ((10.0, 10.0), (100.0, 3.0), (0.316, 0.316), (5.0, 50.0)):
         num = crlb_numeric.crlb_b_numeric(s, 1 / r1, 1 / r2)
         assert abs(num / crlb.det_var_omega(48, r1, r2) - 1.0) < 1e-9
-    # SNR1 -> infinity gives scenario (a) (both the numeric FIM and the closed forms)
+    # SNR1 -> infinity gives the clean-reference case (both the numeric FIM and the closed forms)
     num = crlb_numeric.crlb_b_numeric(s, 1e-10, 0.1)
     assert abs(num / crlb.tone_var_omega(48, 10.0) - 1.0) < 1e-6
     assert abs(crlb.det_var_omega(48, 1e12, 10.0) / crlb.tone_var_omega(48, 10.0) - 1.0) < 1e-9
     assert abs(crlb.cross_term_form_var_omega(48, 1e12, 10.0) / crlb.tone_var_omega(48, 10.0) - 1.0) < 1e-9
-    # equal SNR: unknown signal doubles the variance, factor (L+P)/(LP) = 2
+    # equal SNR: an unknown signal doubles the variance
     assert crlb_numeric.crlb_b_numeric(s, 0.1, 0.1) / crlb.tone_var_omega(48, 10.0) == pytest.approx(2.0, rel=1e-9)
 
 
@@ -115,7 +116,7 @@ def test_ml_estimator_reaches_the_tone_bound_at_high_snr(snr_db):
 
 
 @pytest.mark.slow
-def test_factor_twelve_convention_would_be_rejected():
+def test_other_noise_variance_convention_would_be_rejected():
     n, reps = 2000, 2000
     v = _mc(n, 25.0, "rx", reps)
     assert v / (np.sqrt(2.0) * crlb.tone_std_hz(FS, n, 25.0)) ** 2 < 1 - 5 * np.sqrt(2.0 / (reps - 1))

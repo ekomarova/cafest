@@ -1,4 +1,4 @@
-name: Lint
+name: Code Style
 
 on:
   pull_request:
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   python:
-    name: Python
+    name: Lint
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

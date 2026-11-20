@@ -29,11 +29,11 @@ def _pair(shift, n=10000, snr=20.0, seed=4, delay=0.3):
     ],
 )
 @pytest.mark.parametrize("shift", [5004.37, -312.6, 30.2])
-def test_peak_is_at_plus_shift_d12(method, kw, tol, shift):
+def test_peak_is_at_the_signed_shift(method, kw, tol, shift):
     """One convention for all methods (also e(f) of Capon/MUSIC): a positive shift gives a positive frequency, negative
     a negative.
-    capon-burg (Burg) is an order of magnitude less accurate (about 40x the CRB, in the order scan on the development
-    set), hence the loose tolerance."""
+    capon-burg (Burg) is an order of magnitude less accurate (about 40x the CRB in the order scan,
+    tools/experiments/scan_order.py), hence the loose tolerance."""
     p = _pair(shift)
     r = cafest.estimate(method, p.ref, p.rx, GRID, **kw)
     assert abs(r.f_hat - shift) < tol
@@ -68,10 +68,12 @@ def test_refinement_window_follows_max_of_50hz_and_one_coarse_bin():
     assert r.diagnostics["n_fine"] == 2 * 5000 + 1
 
 
-def test_capon_burg_music_orders_follow_the_frozen_fractions_and_the_code_variant():
+def test_capon_burg_music_orders_follow_the_default_fractions_and_the_code_variant():
     p = _pair(2000.0, n=2200)
-    assert cafest.estimate("capon-burg", p.ref, p.rx, GRID).diagnostics["order"] == 11  # 0.005 N (Burg, frozen)
-    assert cafest.estimate("capon-sample", p.ref, p.rx, GRID).diagnostics["order"] == 110  # 0.05 N
+    assert (
+        cafest.estimate("capon-burg", p.ref, p.rx, GRID).diagnostics["order"] == 11
+    )  # default fraction 0.005 N (Burg)
+    assert cafest.estimate("capon-sample", p.ref, p.rx, GRID).diagnostics["order"] == 110  # default fraction 0.05 N
     d = cafest.estimate("music", p.ref, p.rx, GRID).diagnostics
     assert d["order"] == 110 and d["signal_dim"] == 1  # 0.05 N, one tone
     assert (

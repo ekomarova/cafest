@@ -10,11 +10,11 @@ on:
       - "pyproject.toml"
       - ".gitattributes"
       - ".github/actions/**"
-      - ".github/workflows/tests.yml"
+      - ".github/workflows/wheel.yml"
   workflow_dispatch:
 
 concurrency:
-  group: tests-${{ github.ref }}
+  group: wheel-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
