@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..core.api import Result, Stages, register
-from ..core.grid import GridSpec
+from ..core.grid import GridSpec, inband_indices
 from .fft_unpadded import fft_unpadded_spectrum
 
 VARIANTS = ("jacobsen", "candan", "logparabola")
@@ -86,7 +86,7 @@ def three_bin_interp(
     n = spec.shape[0]
     with stages("post"):
         a = np.abs(spec)
-        inband = np.flatnonzero((f >= grid.f_min - 1e-9) & (f <= grid.f_max + 1e-9))
+        inband = inband_indices(f, grid)
         j = int(inband[int(np.argmax(a[inband]))])
         rm, r0, rp = spec[(j - 1) % n], spec[j], spec[(j + 1) % n]  # the spectrum is periodic
         if variant == "jacobsen":

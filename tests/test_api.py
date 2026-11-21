@@ -105,3 +105,24 @@ def test_nested_lists_are_rejected_as_not_one_dimensional():
     g = GridSpec(600e3, 0.0, 3000.0, 100.0)
     with pytest.raises(ValueError, match="must be 1-D"):
         cafest.estimate("czt", [[1.0, 2.0], [3.0, 4.0]], [[1.0, 2.0], [3.0, 4.0]], g)
+
+
+@pytest.mark.parametrize(
+    "method,lags",
+    [
+        ("fft-unpadded", None),
+        ("fft-unpadded", (0, 3)),
+        ("parabolic-interp", None),
+        ("parabolic-interp", (0, 3)),
+        ("three-bin-interp", None),
+    ],
+)
+def test_band_between_two_fft_bins_gives_the_same_clear_error_in_every_unpadded_method(method, lags):
+    n, fs = 1024, 600e3
+    p = generate(SignalSpec(n=n, snr_db=20.0, shift=200.0, delay=0.0), seed=1)
+    g = GridSpec(fs, 100.0, 300.0, 100.0)  # the bins are fs/n = 585.9 Hz apart: bin 0 is below f_min, bin 1 above f_max
+    with pytest.raises(ValueError, match=r"no FFT bin inside \[f_min, f_max\]") as err:
+        cafest.estimate(method, p.ref, p.rx, g, lags=lags)
+    msg = str(err.value)
+    assert f"[{g.f_min}, {g.f_max}] Hz" in msg
+    assert str(fs / n) in msg

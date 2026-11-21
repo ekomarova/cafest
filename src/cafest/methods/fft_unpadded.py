@@ -10,7 +10,7 @@ import numpy as np
 import scipy.fft
 
 from ..core.api import Result, Stages, register
-from ..core.grid import GridSpec, coarse_freqs
+from ..core.grid import GridSpec, coarse_freqs, inband_indices
 from ..core.lags import lag_products, lags_per_chunk
 from ..core.peak import argmax_abs_2d
 
@@ -30,13 +30,6 @@ def fft_unpadded_spectrum(
     return spec, coarse_freqs(n, fs / k)
 
 
-def _inband(f: np.ndarray, grid: GridSpec) -> np.ndarray:
-    idx = np.flatnonzero((f >= grid.f_min - 1e-9) & (f <= grid.f_max + 1e-9))
-    if idx.size == 0:
-        raise ValueError("no FFT bin inside [f_min, f_max]")
-    return idx
-
-
 def _fft_unpadded_lags(
     ref: np.ndarray,
     rx: np.ndarray,
@@ -52,7 +45,7 @@ def _fft_unpadded_lags(
     if n < 2:
         raise ValueError("K too large for the signal length")
     f = coarse_freqs(n, grid.fs / k)
-    band = _inband(f, grid)
+    band = inband_indices(f, grid)
     lo, hi = lags
     out = np.empty((hi - lo + 1, band.size), dtype=np.complex128)
     step = lags_per_chunk(m, mem_budget_mb)
@@ -115,7 +108,7 @@ def fft_unpadded(
         return Result(float(fb[j]), lags[0] + i, {"bin_hz": grid.fs / (k * n), "freqs": fb, "K": k}, caf)
     spec, f = fft_unpadded_spectrum(ref, rx, grid.fs, k, stages)
     with stages("post"):
-        inband = _inband(f, grid)
+        inband = inband_indices(f, grid)
         j = inband[int(np.argmax(np.abs(spec[inband])))]
     return Result(
         float(f[j]), None, {"bin_hz": grid.fs / (k * spec.shape[0]), "freqs": f[inband], "K": k}, spec[inband]
