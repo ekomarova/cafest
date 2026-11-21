@@ -22,6 +22,7 @@ legacy/
 tests/golden/
 tools/legacy/
 results/
+tools/benchmarks/logs/
 
 # sanity notes (local)
 tests/sanity/EXPECTATIONS.md
