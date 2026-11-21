@@ -6,7 +6,7 @@ from __future__ import annotations
 import numpy as np
 
 from ..core.api import Result, Stages, methods, register
-from ..core.grid import GridSpec
+from ..core.grid import GridSpec, inband_indices
 from ..core.peak import argmax_abs
 from .fft_unpadded import fft_unpadded_spectrum
 
@@ -63,7 +63,7 @@ def parabolic_interp(
         spec, f = fft_unpadded_spectrum(ref, rx, grid.fs, int(k), stages)
         with stages("post"):
             a = np.abs(spec)
-            inband = np.flatnonzero((f >= grid.f_min - 1e-9) & (f <= grid.f_max + 1e-9))
+            inband = inband_indices(f, grid)
             j = int(inband[int(np.argmax(a[inband]))])
             n = a.shape[0]
             d = parabolic_offset(a[(j - 1) % n], a[j], a[(j + 1) % n])  # the spectrum is periodic

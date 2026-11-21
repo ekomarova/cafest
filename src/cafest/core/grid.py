@@ -54,3 +54,18 @@ class GridSpec:
 def coarse_freqs(n: int, fs: float) -> np.ndarray:
     """Frequency axis of an n-point FFT (bins at k*fs/n, negative frequencies in the upper half)."""
     return scipy.fft.fftfreq(n, d=1.0 / fs)
+
+
+def inband_indices(f: np.ndarray, grid: GridSpec) -> np.ndarray:
+    """Indices of the coarse FFT bins `f` (Hz) inside [f_min, f_max], both ends included.
+
+    Raises ValueError, naming the band and the bin spacing, when no bin falls inside (a band narrower than a bin).
+    """
+    idx = np.flatnonzero((f >= grid.f_min - 1e-9) & (f <= grid.f_max + 1e-9))
+    if idx.size == 0:
+        bin_hz = float(np.abs(f[1] - f[0])) if f.size > 1 else float("nan")
+        raise ValueError(
+            f"no FFT bin inside [f_min, f_max] = [{grid.f_min}, {grid.f_max}] Hz: the bins of the unpadded spectrum "
+            f"are {bin_hz} Hz apart; widen the band or use a method with zero padding (fft-zeropad, czt)"
+        )
+    return idx
