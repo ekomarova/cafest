@@ -2,8 +2,8 @@
 
 ## profile_stages.py
 
-Times every method registered in `cafest` on signals you pass in, in total and per stage (before the FFT, FFT, spectrum
-products, peak search). It shows which method is slow and where inside it the time goes. It does not check accuracy.
+Times every method registered in `cafest` on signals you pass in, in total and per stage (before the FFT, FFT, the
+method's main step, peak search). It shows which method is slow and where inside it the time goes. It does not check accuracy.
 
 The methods are taken from `cafest.list_methods()`, so a newly registered method is profiled without editing the
 script. The signals are not generated here: make them with `cafest.signals` or take them from anywhere.
@@ -49,6 +49,33 @@ an inconsistent grid).
 Every method runs once with its default parameters. Two methods run several times because their cost depends on a
 parameter (`VARIANTS` in the script): `fft-unpadded` with `k=1` and `k=32`, `filterbank-overlap-save` with `c=2` and
 `c=8`. To time another parameter, add it to `VARIANTS`.
+
+### Printed table
+
+With `verbose=True` a legend is printed once, then the table row by row while it is measured (one table per `n`, times
+in milliseconds; `order` and `fine pts` are blank for methods that have none; a method that cannot run prints
+`skipped: <reason>`):
+
+```
+N = 10000 samples, times in ms
+method                             total   prepare       fft      core      peak   order  fine pts
+------------------------------------------------------------------------------------------
+block-decim                        2.207     0.011     0.765     1.425     0.006
+capon-burg                        12.634     0.045     0.069    12.483     0.036      50     12001
+music                            421.812     0.974     0.344   420.445     0.049     500     12001
+...
+```
+
+The column titles are for reading; the JSON keeps the stage names of `cafest`:
+
+| table | JSON |
+|---|---|
+| `total` | `total_s` (in seconds) |
+| `prepare`, `fft`, `core`, `peak` | `pre`, `fft`, `mid`, `post` |
+| `order`, `fine pts` | `order`, `n_fine` |
+
+After the tables come the filter-bank build cost and the `abs` + `argmax` time (see `bank_ns_per_element` and
+`abs_argmax_1e7_ms` below). `verbose=False` prints nothing; the same numbers are in the returned dict and the JSON.
 
 ### Output
 
@@ -110,7 +137,7 @@ A row:
 | `total_s` | seconds of one `estimate()` call, the fastest of `reps`; equals `pre + fft + mid + post` |
 | `pre` | everything before the FFT (for the filter banks: building the filters) |
 | `fft` | the FFTs, or the convolution of the filter banks |
-| `mid` | spectrum products (`capon-*` and `music` spend almost all their time here) |
+| `mid` | the main step of the method between the FFT and the peak search: multiplying spectra (filter banks), the matrix product (`block-decim`), the pseudo-spectrum from the autocorrelation matrix (`capon-*`, `music`, where almost all their time goes) |
 | `post` | peak search and refinement |
 | `order` | matrix order of `capon-burg`, `capon-sample` and `music` (only those rows) |
 | `n_fine` | points of the fine grid of `capon-*`, `music` and `hierarchical` (only those rows) |

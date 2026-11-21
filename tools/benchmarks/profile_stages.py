@@ -79,6 +79,33 @@ def run(
     return best
 
 
+LABEL_WIDTH = 30
+STAGES = ("pre", "fft", "mid", "post")
+# Column titles of the printed table; the JSON keeps the stage names of cafest (pre, fft, mid, post).
+TITLES = {"total": "total", "pre": "prepare", "fft": "fft", "mid": "core", "post": "peak"}
+LEGEND = """\
+total     one estimate() call, the sum of the four stages below
+prepare   everything before the FFT (for the filter banks: building the filters)
+fft       the FFTs, or the convolution of the filter banks
+core      the main step of the method between the FFT and the peak search: multiplying spectra (filter banks),
+          the matrix product (block-decim), the pseudo-spectrum from the autocorrelation matrix (capon-*, music)
+peak      peak search and refinement
+order     matrix order of capon-* and music
+fine pts  points of the fine grid of capon-*, music and hierarchical"""
+
+
+def table_header(n: int) -> str:
+    """Heading of the printed table for signal length `n`: the times are in milliseconds."""
+    cols = "".join(f"{TITLES[c]:>10s}" for c in ("total", *STAGES)) + f"{'order':>8s}{'fine pts':>10s}"
+    return f"\nN = {n} samples, times in ms\n{'method':{LABEL_WIDTH}s}{cols}\n{'-' * (LABEL_WIDTH + 60)}"
+
+
+def table_row(label: str, total_s: float, stage_s: dict, extra: dict) -> str:
+    """One line of the printed table; `order` and `fine pts` are blank where the method has none."""
+    times = "".join(f"{v * 1e3:10.3f}" for v in (total_s, *(stage_s[k] for k in STAGES)))
+    return f"{label:{LABEL_WIDTH}s}{times}{extra.get('order', ''):>8}{extra.get('n_fine', ''):>10}"
+
+
 def profile(
     ref: ArrayLike,
     rx: ArrayLike,
@@ -117,28 +144,26 @@ def profile(
         "blas_threads_env": blas,
     }
     out["rows"] = rows = []
-    say(f"{grid}, signal length {ref_a.shape[0]}\nfft workers {workers}, BLAS threads env {blas}")
+    say(f"{grid}, signal length {ref_a.shape[0]}, fft workers {workers}, BLAS threads env {blas}")
+    say(LEGEND)
     with scipy.fft.set_workers(workers):
         for n in ns:
             r_n, x_n = np.ascontiguousarray(ref_a[:n]), np.ascontiguousarray(rx_a[:n])
+            say(table_header(n))
             for label, method, params in cases():
                 row = {"n": n, "method": method, "params": params}
-                head = f"N={n:6d} {label:34s}"
                 try:
                     tot, st, diag = run(method, r_n, x_n, grid, reps=reps, **params)
                 except (ValueError, NotImplementedError) as e:
                     # A method that cannot use this grid or N is reported, not fatal.
                     rows.append({**row, "skipped": str(e)})
-                    say(f"{head} skipped: {e}")
+                    say(f"{label:{LABEL_WIDTH}s}  skipped: {e}")
                     continue
                 extra = {k: diag[k] for k in ("order", "n_fine") if k in diag}
                 rows.append({**row, "total_s": tot, **{k: round(v, 6) for k, v in st.items()}, **extra})
-                say(
-                    f"{head} total {tot * 1e3:9.2f} ms  "
-                    + "  ".join(f"{k} {v * 1e3:8.2f}" for k, v in st.items())
-                    + "".join(f"  {k} {v}" for k, v in extra.items())
-                )
+                say(table_row(label, tot, st, extra))
         # micro-profile of the elementwise pieces, at the largest N
+        say("")
         n = max(ns)
         f = grid.freqs()
         t0 = time.perf_counter()
