@@ -33,11 +33,11 @@ def test_d1_equals_the_exact_caf_to_1e10_all_lags():
     np.testing.assert_allclose(got, exp, rtol=1e-10, atol=1e-10 * np.abs(exp).max())
 
 
-@pytest.mark.parametrize("d", [2, 3, 4, 5, 8])
-@pytest.mark.parametrize("m,nx", [(40, 110), (41, 97), (64, 64), (7, 30)])
+@pytest.mark.parametrize(
+    "d,m,nx",
+    [(d, m, nx) for d in [2, 3, 4, 5, 8] for m, nx in [(40, 110), (41, 97), (64, 64), (7, 30)] if d <= m],
+)
 def test_decimated_equals_its_definition_for_all_lags(d, m, nx):
-    if m // d < 1:
-        pytest.skip("d larger than the signal")
     ref, rx = cx(m), cx(nx)
     lags = (-(m - 1), nx - 1)
     got = cafest.estimate("block-decim", ref, rx, GRID, lags=lags, d=d, keep_caf=True).caf
@@ -90,6 +90,12 @@ def test_argument_validation():
         )  # Lp = 30 < L = 40
     with pytest.raises(ValueError):
         cafest.estimate("block-decim", ref, rx, GRID, lags=(0, 10), d=0)
+
+
+def test_d_larger_than_the_reference_is_rejected():
+    ref, rx = cx(7), cx(30)  # 7 // 8 = 0 blocks
+    with pytest.raises(ValueError, match="d must satisfy"):
+        cafest.estimate("block-decim", ref, rx, GRID, lags=(-6, 29), d=8)
 
 
 def _differs(fn, exp):
