@@ -31,11 +31,12 @@ def _coarse(ref: np.ndarray, rx: np.ndarray, grid: GridSpec, stages: Stages, k: 
     return res.f_hat, res.diagnostics["bin_hz"]
 
 
+# Chosen by a scan on a development data set, rule fixed before the scan (tools/experiments/sweep_parameter.py).
 FROZEN_ORDER_FRAC = {
     "capon-burg": 0.005,
     "capon-sample": 0.05,
     "music": 0.05,
-}  # chosen by a scan on a development data set (rule fixed before the scan)
+}
 CODE_VARIANT_ORDER_DIVISOR = {
     "capon-burg": 90,
     "capon-sample": 90,
@@ -129,9 +130,10 @@ def capon_burg(
     k : int, optional
         Block-sum length of the coarse fft-unpadded step. Default: 1.
     order : int, optional
-        Matrix order. Default: None (`order_frac` of len(ref), else the default fraction 0.005 of len(ref)).
+        Matrix order (Burg AR order). Default: None (`order_frac` of len(ref), else 0.005 of len(ref)).
     order_frac : float, optional
-        Matrix order as a fraction of len(ref), used when `order` is None. Default: None.
+        Matrix order as a fraction of len(ref), used when `order` is None. On a dev set the error stopped improving
+        from about 0.01; the default 0.005 is the cheapest fraction within 10% of the best. Default: None.
     code_variant : bool, optional
         Use the order len(ref) // 90 of an earlier implementation, for comparison. Default: False.
     acm : {"burg", "sample"}, optional
@@ -207,9 +209,12 @@ def capon_sample(
     k : int, optional
         Block-sum length of the coarse fft-unpadded step. Default: 1.
     order : int, optional
-        Matrix order. Default: None (`order_frac` of len(ref), else the default fraction 0.05 of len(ref)).
+        Matrix order. Default: None (`order_frac` of len(ref), else 0.05 of len(ref)).
     order_frac : float, optional
-        Matrix order as a fraction of len(ref), used when `order` is None. Default: None.
+        Matrix order as a fraction of len(ref), used when `order` is None. A larger order gives a sharper
+        pseudo-spectrum and a smaller error, at a cost that grows roughly as order**2 per grid point. The default
+        0.05 is the largest fraction tried on a dev set (the error was still falling there), not a proven optimum;
+        for other N or SNR set `order_frac` or `order` yourself. Default: None.
     code_variant : bool, optional
         Use the order len(ref) // 90 of an earlier implementation, for comparison. Default: False.
     halfwidth_hz : float, optional
@@ -281,9 +286,13 @@ def music(
     k : int, optional
         Block-sum length of the coarse fft-unpadded step. Default: 1.
     order : int, optional
-        Matrix order. Default: None (`order_frac` of len(ref), else the default fraction 0.05 of len(ref)).
+        Matrix order, larger than the signal dimension. Default: None (`order_frac` of len(ref), else 0.05 of
+        len(ref)).
     order_frac : float, optional
-        Matrix order as a fraction of len(ref), used when `order` is None. Default: None.
+        Matrix order as a fraction of len(ref), used when `order` is None. A larger order gives a sharper
+        pseudo-spectrum and a smaller error, at a cost that grows roughly as order**2 per grid point. The default
+        0.05 is the largest fraction tried on a dev set (the error was still falling there), not a proven optimum;
+        for other N or SNR set `order_frac` or `order` yourself. Default: None.
     code_variant : bool, optional
         Use the order len(ref) // 110 of an earlier implementation, for comparison. Default: False.
     q : float, optional

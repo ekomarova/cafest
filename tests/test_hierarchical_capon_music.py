@@ -33,7 +33,7 @@ def test_peak_is_at_the_signed_shift(method, kw, tol, shift):
     """One convention for all methods (also e(f) of Capon/MUSIC): a positive shift gives a positive frequency, negative
     a negative.
     capon-burg (Burg) is an order of magnitude less accurate (about 40x the CRB in the order scan,
-    tools/experiments/scan_order.py), hence the loose tolerance."""
+    tools/experiments/sweep_parameter.py), hence the loose tolerance."""
     p = _pair(shift)
     r = cafest.estimate(method, p.ref, p.rx, GRID, **kw)
     assert abs(r.f_hat - shift) < tol

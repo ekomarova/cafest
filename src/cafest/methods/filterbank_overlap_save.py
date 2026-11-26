@@ -1,8 +1,8 @@
 """filterbank-overlap-save: CAF through a filter bank and sectioned (overlap-save) convolution.
 
-Section length is nfft = next_fast_len(L + M - 1) with L = c*M (c is a parameter, scanned on a dev set); the block
-advance is nfft - M + 1. The first M-1 outputs of each circular convolution are wrapped around and discarded
-(standard overlap-save).
+Section length is nfft = next_fast_len(L + M - 1) with L = c*M (c is a parameter, its default was chosen by timing on
+a dev set); the block advance is nfft - M + 1. The first M-1 outputs of each circular convolution are wrapped around and
+discarded (standard overlap-save).
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from ..core.lags import check_lags
 from ..core.peak import argmax_abs, argmax_abs_2d
 
 
-def caf_filterbank_os(
+def caf_filterbank_overlap_save(
     ref: np.ndarray,
     rx: np.ndarray,
     freqs: np.ndarray,
@@ -33,7 +33,7 @@ def caf_filterbank_os(
 ) -> tuple[np.ndarray, dict]:
     """A(lag, f) for lag in [lags[0], lags[1]] and every f in freqs: array (n_lags, F), plus a plan dict.
 
-    Section FFT length: nfft if given (e.g. the GPU-code variant 8*step2(M)), else fast_len(c*M + M - 1).
+    Section FFT length: nfft if given, else fast_len(c*M + M - 1).
     """
     m, nx = ref.shape[0], rx.shape[0]
     lo, hi = check_lags(lags, m, nx)
@@ -102,11 +102,16 @@ def filterbank_overlap_save(
     Parameters
     ----------
     c : int, optional
-        Section length factor: sections of about c * len(ref) samples. Default: 2.
+        Section length factor: each section takes about c * len(ref) new samples of `rx`. It only affects speed, not
+        the CAF. A small c wastes work: the first len(ref) - 1 outputs of every section are discarded and there are
+        many sections. A large c makes each FFT longer and fits fewer filters into `mem_budget_mb` per pass; on a
+        dev set c = 8 was 3-4 times slower than c = 2, and c = 1 and c = 2 were about equally fast. Default: 2.
     mem_budget_mb : float, optional
-        Memory budget for the intermediate arrays, MB. Default: 256.0.
+        Memory budget for the intermediate arrays, MB. The frequencies are processed in chunks that fit into it, so
+        a smaller value lowers peak memory at the cost of speed. It does not change the CAF. Default: 256.0.
     nfft : int, optional
-        Section FFT length, at least len(ref). Default: None (next fast length of (c + 1) * len(ref) - 1).
+        Section FFT length, at least len(ref); overrides `c`. Default: None (next fast length of
+        (c + 1) * len(ref) - 1).
     lags : tuple of int, optional
         Lag window (lo, hi); see `cafest.estimate`. Default: None.
 
@@ -126,13 +131,13 @@ def filterbank_overlap_save(
     """
     freqs = grid.freqs()
     if lags is not None:
-        caf2d, plan = caf_filterbank_os(
+        caf2d, plan = caf_filterbank_overlap_save(
             ref, rx, freqs, grid.fs, lags, c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
         )
         with stages("post"):
             i, j = argmax_abs_2d(caf2d)
         return Result(float(freqs[j]), lags[0] + i, plan, caf2d)
-    caf2d, plan = caf_filterbank_os(
+    caf2d, plan = caf_filterbank_overlap_save(
         ref, rx, freqs, grid.fs, (0, 0), c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
     )
     with stages("post"):

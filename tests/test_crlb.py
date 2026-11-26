@@ -5,7 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from cafest import crlb
+import cafest
+from cafest import GridSpec, crlb
 from cafest.signals import SignalSpec, generate
 from reference import crlb_numeric
 
@@ -93,16 +94,22 @@ def test_cross_term_form_has_a_cross_term_and_is_looser_at_low_snr():
     ) == pytest.approx(1.0005, rel=1e-9)
 
 
-# ------------------------------------------------------------- Monte-Carlo efficiency (tools/experiments/mc_crlb.py, R
-# = 2000)
+# ------------------------------------------------------------- Monte-Carlo efficiency (R = 2000)
+def _mc_errors(n, snr_db, noisy, reps, seed=20210501):
+    """Errors (Hz) of the ML-like estimator: parabolic-interp on a 0.01 Hz czt grid, random shift and delay."""
+    ss = np.random.SeedSequence([seed, n, int(snr_db * 10), 0 if noisy == "rx" else 1])
+    rng = np.random.default_rng(ss.spawn(1)[0])
+    grid = GridSpec(FS, 4990.0, 5010.0, 0.01)
+    err = np.empty(reps)
+    for r, sub in enumerate(ss.spawn(reps + 1)[1:]):
+        shift = 5000.0 + float(rng.uniform(0.0, 1.0))
+        p = generate(SignalSpec(n=n, snr_db=snr_db, noisy=noisy, shift=shift, delay=float(rng.uniform(0, 3))), sub)
+        err[r] = cafest.estimate("parabolic-interp", p.ref, p.rx, grid, base="czt").f_hat - shift
+    return err
+
+
 def _mc(n, snr_db, noisy, reps=2000):
-    import sys
-    from pathlib import Path
-
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "experiments"))
-    import mc_crlb
-
-    err = mc_crlb.run(n, snr_db, noisy, reps)
+    err = _mc_errors(n, snr_db, noisy, reps)
     return float(np.mean(err**2))
 
 

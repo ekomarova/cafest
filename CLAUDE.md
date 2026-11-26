@@ -13,9 +13,11 @@ src/cafest/crlb.py           Cramér–Rao bounds for the frequency of a tone
 src/cafest/filter_bank.py    filter bank of the filterbank-* methods
 src/cafest/pseudospectra.py  Capon and MUSIC pseudo-spectra (numerics of capon_music.py)
 src/cafest/methods/          one module per method or group (flat; registry names are in docs/API.md)
-reference/                   slow reference implementations written straight from the definitions; used by tests
+reference/                   slow reference implementations written straight from the definitions, and helpers around
+                             independent libraries (Spectrum); used by tests
 tests/                       pytest suite; tests/sanity/ = fast acceptance tests with known answers (marker `sanity`)
-tools/                       benchmarks/, experiments/, docs/: scripts, not part of the package
+tools/                       benchmarks/ (timing), experiments/ (parameter sweeps on your signals), docs/: scripts,
+                             not part of the package
 docs/                        only API.md and OVERVIEW.md are tracked
 ```
 
