@@ -46,6 +46,8 @@ print(cafest.estimate("fft-zeropad", ref, rx, grid).f_hat)    # ref, rx: your ar
 
 It covers the estimation stage: given a reference and a received signal (and, for an unknown delay, a window of lags) it returns the frequency shift in Hz. Pre-processing (clutter and direct-signal suppression), detection (CFAR), tracking and several targets are outside the package. CPU only.
 
+The model is one constant frequency shift (narrowband Doppler); scaling of the time axis (the wideband ambiguity function), a drifting shift and several shifts in one pair are not modelled, see [docs/OVERVIEW.md](docs/OVERVIEW.md).
+
 The input is one pair of 1-D signals. Several channels, batches of pairs or 2-D signals are not supported (`estimate` raises `ValueError` for an array that is not 1-D); to process many pairs, call `estimate` in a loop.
 
 ## Methods
