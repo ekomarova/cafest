@@ -20,9 +20,10 @@ Error needs the true shift of every pair (criterion "rmse"); without shifts only
     grid = GridSpec(fs=600e3, f_min=0.0, f_max=10000.0, df=1.0)
     sweep("music", "order_frac", [0.005, 0.01, 0.02, 0.05], cases, grid)
 
-    # time only, one group per lag window: no shifts needed
+    # time only, one group per lag window: no shifts needed; a narrow band keeps the filter bank fast
     windows = {f"{w} lags": Group([(ref, rx, None)], {"lags": (-(w // 2), w // 2)}) for w in (1, 101, 1001)}
-    sweep("filterbank-overlap-save", "c", [1, 2, 4, 8], windows, grid, criterion="time", reps=3)
+    narrow = GridSpec(fs=600e3, f_min=4900.0, f_max=5100.0, df=1.0)
+    sweep("filterbank-overlap-save", "c", [1, 2, 4, 8], windows, narrow, criterion="time", reps=3)
 """
 
 from __future__ import annotations
