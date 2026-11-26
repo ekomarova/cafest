@@ -1,23 +1,17 @@
 """Capon (capon-burg) and MUSIC (music) numerics against the independent Spectrum library and analytic controls.
 
-Spectrum is a dev dependency (the `dev` group in pyproject.toml); tools/experiments/compare_with_spectrum.py prints
-the full comparison table (its output goes to docs/logs/). The two formulations differ in the points listed in the
-comments of the tests below.
+Spectrum is a dev dependency (the `dev` group in pyproject.toml); the helpers around it are in
+reference/spectrum_lib.py. The two formulations differ in the points listed in the comments of the tests below.
 """
 
 from __future__ import annotations
-
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 from spectrum import arburg, music
 
 from cafest import pseudospectra as sp
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "experiments"))
-import compare_with_spectrum as cws  # noqa: E402
+from reference import spectrum_lib as spec
 
 P = 16
 CASES = [
@@ -32,21 +26,21 @@ CASES = [
 
 @pytest.mark.parametrize("n,fr,snr", CASES)
 def test_music_same_covariance_identical_to_spectrum_for_both_drivers(n, fr, snr):
-    x = cws.tones(n, fr, snr, seed=n + int(snr))
-    f, ps = cws.spectrum_music(x, P, len(fr))
-    r_fb = cws.fb_covariance(x, P)
+    x = spec.tones(n, fr, snr, seed=n + int(snr))
+    f, ps = spec.spectrum_music(x, P, len(fr))
+    r_fb = spec.fb_covariance(x, P)
     for drv in ("svd", "eigh"):
         nz, _, m = sp.noise_subspace(r_fb, nsig=len(fr), driver=drv)
         ours = sp.music_pseudospectrum(nz, f, 1.0)
         assert m == len(fr)
-        assert cws.corr(ours, ps) > 1 - 1e-9  # same shape (also fixes the sign of the frequency axis)
-        assert cws.peaks(f, ours, len(fr)) == cws.peaks(f, ps, len(fr))
+        assert spec.corr(ours, ps) > 1 - 1e-9  # same shape (also fixes the sign of the frequency axis)
+        assert spec.peaks(f, ours, len(fr)) == spec.peaks(f, ps, len(fr))
 
 
 @pytest.mark.parametrize("n,fr,snr", CASES)
 def test_capon_burg_form_identical_to_spectrum_minvar(n, fr, snr):
-    x = cws.tones(n, fr, snr, seed=n + int(snr))
-    f, pm = cws.spectrum_minvar(x, P)
+    x = spec.tones(n, fr, snr, seed=n + int(snr))
+    f, pm = spec.spectrum_minvar(x, P)
     a, perr = sp.burg(x, P - 1)
     a_ref, p_ref, _ = arburg(x, P - 1)
     np.testing.assert_allclose(a[1:], a_ref, rtol=1e-9, atol=1e-9)  # our Burg = Spectrum's
@@ -58,18 +52,17 @@ def test_capon_burg_form_identical_to_spectrum_minvar(n, fr, snr):
 def test_end_to_end_peak_positions_agree_with_spectrum(n, fr, snr):
     """Each package uses its own correlation matrix estimate (ours: biased forward autocorrelation; Spectrum MUSIC:
     forward-backward data matrix, Spectrum Capon: Burg AR), so only the peak positions are compared (< 0.05 bin of 1/N
-    for MUSIC at SNR >= 20 dB; the shape correlation is reported by tools/experiments/compare_with_spectrum.py, not
-    asserted)."""
-    x = cws.tones(n, fr, snr, seed=n + int(snr))
-    f, ps = cws.spectrum_music(x, P, len(fr))
+    for MUSIC at SNR >= 20 dB; the shape correlation is not asserted)."""
+    x = spec.tones(n, fr, snr, seed=n + int(snr))
+    f, ps = spec.spectrum_music(x, P, len(fr))
     r = sp.toeplitz_hermitian(sp.acm_sample(x, P))
     nz, _, _ = sp.noise_subspace(r, nsig=len(fr))
     mus = sp.music_pseudospectrum(nz, f, 1.0)
-    d = np.max(np.abs(np.array(cws.peaks(f, mus, len(fr))) - np.array(cws.peaks(f, ps, len(fr))))) * n
+    d = np.max(np.abs(np.array(spec.peaks(f, mus, len(fr))) - np.array(spec.peaks(f, ps, len(fr))))) * n
     assert d < 0.05
-    fm, pm = cws.spectrum_minvar(x, P)
+    fm, pm = spec.spectrum_minvar(x, P)
     cap = sp.capon_pseudospectrum(r, fm, 1.0)
-    dc = np.max(np.abs(np.array(cws.peaks(fm, cap, len(fr))) - np.array(cws.peaks(fm, pm, len(fr))))) * n
+    dc = np.max(np.abs(np.array(spec.peaks(fm, cap, len(fr))) - np.array(spec.peaks(fm, pm, len(fr))))) * n
     assert dc < 0.15  # different correlation estimates: looser
 
 
@@ -84,7 +77,7 @@ def test_spectrum_music_axis_quirk_is_documented():
 
 # ----------------------------------------------------------------- analytic controls (no library involved)
 def _peak_error_bins(kind, snr_db, n=512, f0=0.1234, seed=0):
-    x = cws.tones(n, (f0,), snr_db, seed)
+    x = spec.tones(n, (f0,), snr_db, seed)
     r = sp.toeplitz_hermitian(sp.acm_sample(x, P))
     grid = f0 + np.linspace(-0.5, 0.5, 2001) / n  # +-0.5 bin around the truth
     if kind == "music":
@@ -100,7 +93,7 @@ def test_capon_sample_form_equals_an_independent_direct_computation(n, fr, snr):
     """Capon from the biased sample autocorrelation matrix (capon-sample), written from the definition with plain loops,
     an explicit inverse per frequency and no FFT: r[l] = (1/N) sum_n x[n+l] conj(x[n]), cov[i, j] = r[i - j], P(f) = 1 /
     (e^H R^-1 e)."""
-    x = cws.tones(n, fr, snr, seed=n + int(snr))
+    x = spec.tones(n, fr, snr, seed=n + int(snr))
     r = np.array([np.sum(x[lag:] * np.conj(x[: n - lag])) / n for lag in range(P)])
     cov = np.array([[r[i - j] if i >= j else np.conj(r[j - i]) for j in range(P)] for i in range(P)])
     freqs = fr[0] + np.linspace(-2.0, 2.0, 41) / n  # a few bins around the first tone
@@ -129,7 +122,7 @@ def test_error_decreases_with_snr(kind):
 
 
 def test_svd_and_eigh_give_the_same_noise_projector():
-    x = cws.tones(512, (0.1, 0.22), 30.0, seed=3)
+    x = spec.tones(512, (0.1, 0.22), 30.0, seed=3)
     r = sp.toeplitz_hermitian(sp.acm_sample(x, P))
     n1, s1, _ = sp.noise_subspace(r, nsig=2, driver="svd")
     n2, s2, _ = sp.noise_subspace(r, nsig=2, driver="eigh")
