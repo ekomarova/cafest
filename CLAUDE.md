@@ -2,7 +2,7 @@
 
 ## Project
 
-`cafest` is a research library (pure Python 3.12, NumPy / SciPy) that compares methods for estimating the frequency shift (Doppler) between a reference and a received signal from their cross-ambiguity function (CAF). All 12 methods share one call, `cafest.estimate(method, ref, rx, grid, ...)`, so they can be compared on accuracy and speed. The package also has a test signal generator and Cramér–Rao bounds. CPU only. Details: [docs/OVERVIEW.md](docs/OVERVIEW.md), [docs/API.md](docs/API.md).
+`cafest` is a research library (pure Python, NumPy / SciPy) that compares methods for estimating the frequency shift (Doppler) between a reference and a received signal from their cross-ambiguity function (CAF). All 12 methods share one call, `cafest.estimate(method, ref, rx, grid, ...)`, so they can be compared on accuracy and speed. The package also has a test signal generator and Cramér–Rao bounds. CPU only. Details: [docs/OVERVIEW.md](docs/OVERVIEW.md), [docs/API.md](docs/API.md).
 
 ## Project layout
 

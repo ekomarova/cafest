@@ -8,7 +8,7 @@ Test bench and reference implementations of 12 estimators of the frequency shift
 pip install cafest
 ```
 
-Python 3.12 or newer.
+Python 3.11 or newer.
 
 ## Example
 
@@ -75,7 +75,7 @@ Starting points; the biases and failure cases are in "Known limitations" of [doc
 
 ## Status and limitations
 
-Early version (0.1.0, alpha). The comparison of the methods in accuracy and speed is not published yet.
+Early version (0.1.0, alpha).
 
 - `capon-burg` is a poor estimator for this task; `capon-sample` and `music` are slow (a few seconds per call at N = 10000).
 - Results come from simulation on synthetic signals with white noise; do not transfer conclusions about which method is better to real data without checking. See "Known limitations" in [docs/OVERVIEW.md](docs/OVERVIEW.md).
@@ -107,7 +107,3 @@ uv run --no-sync pytest
 ## References and credits
 
 The methods are implementations of published algorithms; the sources are listed in [docs/OVERVIEW.md](docs/OVERVIEW.md).
-
-## License
-
-BSD 3-Clause, see [LICENSE](LICENSE).
