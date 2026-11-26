@@ -20,7 +20,7 @@ from ..core.lags import check_lags
 from ..core.peak import argmax_abs, argmax_abs_2d
 
 
-def caf_filterbank_os(
+def caf_filterbank_overlap_save(
     ref: np.ndarray,
     rx: np.ndarray,
     freqs: np.ndarray,
@@ -126,13 +126,13 @@ def filterbank_overlap_save(
     """
     freqs = grid.freqs()
     if lags is not None:
-        caf2d, plan = caf_filterbank_os(
+        caf2d, plan = caf_filterbank_overlap_save(
             ref, rx, freqs, grid.fs, lags, c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
         )
         with stages("post"):
             i, j = argmax_abs_2d(caf2d)
         return Result(float(freqs[j]), lags[0] + i, plan, caf2d)
-    caf2d, plan = caf_filterbank_os(
+    caf2d, plan = caf_filterbank_overlap_save(
         ref, rx, freqs, grid.fs, (0, 0), c=c, mem_budget_mb=mem_budget_mb, stages=stages, nfft=nfft
     )
     with stages("post"):

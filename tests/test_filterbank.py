@@ -74,7 +74,7 @@ def test_filterbank_overlap_save_all_lags_vs_convolve(m, nx, c):
     ref, rx = cx(m), cx(nx)
     freqs = np.array([-1500.0, -3.5, 0.0, 777.25, 2500.0])
     lags = (-(m - 1), nx - 1)
-    out, plan = fb_overlap_save.caf_filterbank_os(ref, rx, freqs, 600e3, lags, c=c)
+    out, plan = fb_overlap_save.caf_filterbank_overlap_save(ref, rx, freqs, 600e3, lags, c=c)
     exp = caf_bank_ref(ref, rx, freqs, 600e3, np.arange(lags[0], lags[1] + 1))
     np.testing.assert_allclose(out, exp, rtol=1e-10, atol=1e-10)
     assert plan["n_blocks"] >= 1
@@ -84,7 +84,7 @@ def test_filterbank_overlap_save_and_lib_all_lags_agree_and_match_definition():
     ref, rx = cx(31), cx(120)
     freqs = np.linspace(-5000, 5000, 11)
     lags = (-30, 119)
-    a, _ = fb_overlap_save.caf_filterbank_os(ref, rx, freqs, 600e3, lags, c=2)
+    a, _ = fb_overlap_save.caf_filterbank_overlap_save(ref, rx, freqs, 600e3, lags, c=2)
     b = fb_scipy.caf_filterbank_scipy(ref, rx, freqs, 600e3, lags)
     np.testing.assert_allclose(a, b, rtol=1e-10, atol=1e-10)
     for i, lag in enumerate(range(lags[0], lags[1] + 1)):
@@ -102,17 +102,17 @@ def test_bank_matches_reference_bank_even_for_huge_phases():
 def test_lag_window_and_chunking_do_not_change_values():
     ref, rx = cx(20), cx(80)
     freqs = np.linspace(0, 4000, 13)
-    full, _ = fb_overlap_save.caf_filterbank_os(ref, rx, freqs, 600e3, (-19, 79), c=2)
-    part, plan = fb_overlap_save.caf_filterbank_os(ref, rx, freqs, 600e3, (10, 33), c=2, mem_budget_mb=0.001)
+    full, _ = fb_overlap_save.caf_filterbank_overlap_save(ref, rx, freqs, 600e3, (-19, 79), c=2)
+    part, plan = fb_overlap_save.caf_filterbank_overlap_save(ref, rx, freqs, 600e3, (10, 33), c=2, mem_budget_mb=0.001)
     assert plan["filters_per_chunk"] == 1
     np.testing.assert_allclose(part, full[10 + 19 : 33 + 19 + 1], rtol=1e-11, atol=1e-12)
 
 
 def test_lags_out_of_range_rejected():
     with pytest.raises(ValueError):
-        fb_overlap_save.caf_filterbank_os(cx(5), cx(10), np.array([0.0]), 600e3, (-5, 0))
+        fb_overlap_save.caf_filterbank_overlap_save(cx(5), cx(10), np.array([0.0]), 600e3, (-5, 0))
     with pytest.raises(ValueError):
-        fb_overlap_save.caf_filterbank_os(cx(5), cx(10), np.array([0.0]), 600e3, (0, 10))
+        fb_overlap_save.caf_filterbank_overlap_save(cx(5), cx(10), np.array([0.0]), 600e3, (0, 10))
 
 
 # ---- known delay through the public API
@@ -197,10 +197,10 @@ def test_mutation_discard_side_in_overlap_save_is_detected(monkeypatch):
     freqs = np.array([0.0, 500.0])
     lags = (-8, 39)
     exp = caf_bank_ref(ref, rx, freqs, 600e3, np.arange(-8, 40))
-    ok, _ = fb_overlap_save.caf_filterbank_os(ref, rx, freqs, 600e3, lags, c=1)
+    ok, _ = fb_overlap_save.caf_filterbank_overlap_save(ref, rx, freqs, 600e3, lags, c=1)
     assert _agree(ok, exp)
     monkeypatch.setattr(filter_bank, "valid_slice", lambda nfft, m: slice(0, nfft - m + 1))  # discard the LAST m-1
-    bad, _ = fb_overlap_save.caf_filterbank_os(ref, rx, freqs, 600e3, lags, c=1)
+    bad, _ = fb_overlap_save.caf_filterbank_overlap_save(ref, rx, freqs, 600e3, lags, c=1)
     assert not _agree(bad, exp)
 
 
