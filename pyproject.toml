@@ -4,17 +4,52 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cafest"
-version = "0.1.0"
-description = "Frequency-shift (Doppler) estimation from the cross-ambiguity function: methods, CRLB, signals"
-requires-python = ">=3.12,<3.14"
+dynamic = ["version"]
+description = "Frequency-shift (Doppler) estimation from the cross-ambiguity function: methods, Cramér–Rao bounds, signals"
+requires-python = ">=3.11"
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 authors = [{ name = "Evseniia Komarova" }]
+keywords = [
+  "doppler",
+  "frequency-shift",
+  "frequency-estimation",
+  "cross-ambiguity-function",
+  "caf",
+  "cramer-rao-bound",
+  "signal-processing",
+  "spectral-estimation",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Topic :: Scientific/Engineering",
+  "Topic :: Scientific/Engineering :: Information Analysis",
+  "Topic :: Scientific/Engineering :: Mathematics",
+]
 dependencies = ["numpy", "scipy"]
+
+[project.urls]
+Homepage = "https://github.com/ekomarova/cafest"
+Documentation = "https://github.com/ekomarova/cafest/blob/main/docs/API.md"
+Repository = "https://github.com/ekomarova/cafest"
+Issues = "https://github.com/ekomarova/cafest/issues"
 
 [dependency-groups]
 dev = ["pytest", "pyperf", "spectrum"]
+
+# the version lives only in cafest.__version__
+[tool.hatch.version]
+path = "src/cafest/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cafest"]
