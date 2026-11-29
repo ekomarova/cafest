@@ -100,8 +100,39 @@ def _aligned_window(rx: np.ndarray, lag: int, length: int) -> np.ndarray:
     return window
 
 
+def _check_finite(name: str, x: np.ndarray) -> None:
+    """Raise ValueError if the 1-D complex array `x` has NaN or inf; the message gives the count and first index."""
+    # NaN and inf propagate through a sum, so a finite sum proves every element is finite: one pass, no temporary
+    # array (about 3% of one FFT). A sum that overflows although every element is finite falls through to the exact
+    # check below and is accepted.
+    with np.errstate(over="ignore", invalid="ignore"):
+        if np.isfinite(x.sum()):
+            return
+    bad = ~np.isfinite(x)
+    if bad.any():
+        first = int(np.argmax(bad))
+        raise ValueError(
+            f"{name} contains {int(bad.sum())} non-finite value(s) (NaN or inf), first at index {first}: {x[first]}"
+        )
+
+
+# Only the speed of _check_nonzero depends on this: a signal is searched from its start in pieces of this many samples.
+_ZERO_CHECK_HEAD = 1024
+
+
+def _check_nonzero(name: str, x: np.ndarray) -> None:
+    """Raise ValueError if the non-empty 1-D complex array `x` is all zeros (an empty array is left to the methods)."""
+    # any() does not stop at the first non-zero element of a complex array; a real signal has a non-zero sample in its
+    # first few, so look there first and scan the rest only if the start is all zeros. The answer is exact either way.
+    if x.size == 0 or x[:_ZERO_CHECK_HEAD].any() or x.any():
+        return
+    raise ValueError(
+        f"{name} is all zeros: the CAF is identically zero and has no peak, so there is no shift to estimate"
+    )
+
+
 def _prepare_signals(ref: ArrayLike, rx: ArrayLike) -> tuple[np.ndarray, np.ndarray, bool]:
-    """1-D complex128 C-contiguous versions of the inputs, and whether any of them had to be converted or copied."""
+    """1-D finite non-zero complex128 C-contiguous versions of the inputs, and whether any had to be converted."""
     copied = any(
         not (isinstance(x, np.ndarray) and x.dtype == np.complex128 and x.flags.c_contiguous) for x in (ref, rx)
     )
@@ -109,6 +140,13 @@ def _prepare_signals(ref: ArrayLike, rx: ArrayLike) -> tuple[np.ndarray, np.ndar
     # Check before np.ascontiguousarray: it turns a 0-d scalar into a 1-element array and would hide the error.
     if ref.ndim != 1 or rx.ndim != 1:
         raise ValueError(f"ref and rx must be 1-D, got shapes {ref.shape} and {rx.shape}")
+    # A NaN would give a plausible-looking f_hat (0.0 in some methods) instead of an error, so it is rejected here.
+    _check_finite("ref", ref)
+    _check_finite("rx", rx)
+    # With either signal zero the CAF is zero everywhere and argmax returns the first grid point: a number that looks
+    # like an estimate but depends only on the grid, and differs between methods.
+    _check_nonzero("ref", ref)
+    _check_nonzero("rx", rx)
     return np.ascontiguousarray(ref), np.ascontiguousarray(rx), copied
 
 
@@ -158,7 +196,8 @@ def estimate(
     integer lags in that window are searched (rx is zero-extended and may be longer than `ref`) and the result has
     tau_hat.
 
-    Raises KeyError for an unknown method and ValueError for invalid signals or lags.
+    Raises KeyError for an unknown method and ValueError for invalid signals (not 1-D, containing NaN or inf, or
+    all zeros) or lags.
     """
     if method not in _REGISTRY:
         raise KeyError(f"unknown method {method!r}; known: {sorted(_REGISTRY)}")
