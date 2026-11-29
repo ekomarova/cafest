@@ -81,4 +81,4 @@ def parabolic_interp(
         res.f_hat = f_hat
         res.diagnostics.update(offset_bins=d, edge=edge)
         return res
-    raise ValueError("base must be 'fft-unpadded', 'fft-zeropad' or 'czt'")
+    raise ValueError(f"base must be 'fft-unpadded', 'fft-zeropad' or 'czt', got {base!r}")

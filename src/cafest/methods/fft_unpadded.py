@@ -21,7 +21,7 @@ def fft_unpadded_spectrum(
     """Full spectrum of the K-window sums of rx*conj(ref) and its frequency axis (sampling rate fs/K)."""
     n = ref.shape[0] // k
     if n < 2:
-        raise ValueError("K too large for the signal length")
+        raise ValueError(f"K = {k} too large for the signal length {ref.shape[0]}: need len(ref) // K >= 2")
     with stages("pre"):
         p = rx * np.conj(ref)
         r = p[: n * k].reshape(n, k).sum(axis=1)  # sum inside each block of K
@@ -43,7 +43,7 @@ def _fft_unpadded_lags(
     m = ref.shape[0]
     n = m // k
     if n < 2:
-        raise ValueError("K too large for the signal length")
+        raise ValueError(f"K = {k} too large for the signal length {m}: need len(ref) // K >= 2")
     f = coarse_freqs(n, grid.fs / k)
     band = inband_indices(f, grid)
     lo, hi = lags

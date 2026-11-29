@@ -15,3 +15,4 @@ All notable changes to the project will be documented in this file.
 ### Fixed
 - Kept `capon-burg` defined on noise-free tones [#11](https://github.com/ekomarova/cafest/pull/11)
 - Gave `parabolic-interp` and `three-bin-interp` the clear `ValueError` for a band narrower than one bin of the unpadded spectrum [#13](https://github.com/ekomarova/cafest/pull/13)
+- Named the offending values in the `ValueError` for `k` in `fft-unpadded`, `base` in `parabolic-interp` and `f_min` in `block-decim` [#21](https://github.com/ekomarova/cafest/pull/21)

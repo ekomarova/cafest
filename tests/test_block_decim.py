@@ -146,3 +146,12 @@ def test_d1_at_full_scale_equals_fft_zeropad():
     a = cafest.estimate("fft-zeropad", p.ref, p.rx, g, keep_caf=True).caf
     b = cafest.estimate("block-decim", p.ref, p.rx, g, d=1, keep_caf=True).caf
     np.testing.assert_allclose(b, a, rtol=1e-8, atol=1e-9 * np.abs(a).max())
+
+
+def test_f_min_must_be_a_multiple_of_df_and_the_message_gives_both_numbers():
+    ref, rx = cx(40), cx(110)
+    off_node = GridSpec(FS, -2050.0, 1950.0, 100.0)  # everything else is valid: fs/(8*df) = 750 >= 5 blocks, in band
+    with pytest.raises(ValueError, match=r"f_min must be a multiple of df, got f_min=-2050\.0, df=100\.0"):
+        cafest.estimate("block-decim", ref, rx, off_node, lags=(0, 10), d=8)
+    on_node = GridSpec(FS, -2000.0, 2000.0, 100.0)  # the same band moved to a node of the grid
+    assert cafest.estimate("block-decim", ref, rx, on_node, lags=(0, 10), d=8).tau_hat is not None

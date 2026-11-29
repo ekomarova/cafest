@@ -59,7 +59,7 @@ def caf_blockdecim(
         raise ValueError(f"band exceeds +-fs/(2d) = {nyq} Hz: aliasing after decimation")
     q0 = grid.f_min / grid.df
     if abs(q0 - round(q0)) > 1e-9:
-        raise ValueError("f_min must be a multiple of df")
+        raise ValueError(f"f_min must be a multiple of df, got f_min={grid.f_min}, df={grid.df}")
     band = (int(round(q0)) + np.arange(grid.n_points)) % lp
 
     def tick(name: str) -> AbstractContextManager[Any]:

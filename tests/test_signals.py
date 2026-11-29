@@ -129,3 +129,8 @@ def test_arrays_are_c_contiguous_complex128():
 def test_negative_time_too_early_is_rejected():
     with pytest.raises(ValueError):
         envelope(SignalSpec(), np.array([-1.0]), np.random.default_rng(0))
+
+
+def test_unknown_modulation_is_rejected_with_its_name():
+    with pytest.raises(ValueError, match="unknown modulation 'qam64'"):
+        generate(SignalSpec(modulation="qam64", n=100), seed=1)
