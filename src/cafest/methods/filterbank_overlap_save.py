@@ -40,7 +40,7 @@ def caf_filterbank_overlap_save(
     if nfft is None:
         nfft = scipy.fft.next_fast_len(int(c * m) + m - 1, real=False)
     elif nfft < m:
-        raise ValueError("nfft must be >= len(ref)")
+        raise ValueError(f"nfft must be >= len(ref), got nfft={nfft}, len(ref)={m}")
     step = nfft - m + 1
     o0, o1 = filter_bank.out_index(lo, m), filter_bank.out_index(hi, m)
     blocks = range(o0 // step, o1 // step + 1)
@@ -54,7 +54,10 @@ def caf_filterbank_overlap_save(
 
     with tick("pre"):
         xp = np.zeros((blocks.stop) * step + nfft, dtype=np.complex128)
-        xp[m - 1 : m - 1 + nx] = rx
+        # A lag window that ends before the end of rx needs only the first sections: copy what the buffer can hold
+        # (no section reads beyond it).
+        used = min(nx, xp.shape[0] - (m - 1))
+        xp[m - 1 : m - 1 + used] = rx[:used]
         sections = np.stack([xp[b * step : b * step + nfft] for b in blocks])
     with tick("fft"):
         xf = scipy.fft.fft(sections, axis=1)
