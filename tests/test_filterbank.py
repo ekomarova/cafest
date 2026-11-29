@@ -239,3 +239,60 @@ def test_bank_does_not_modify_inputs_and_rejects_bad_arguments():
         filter_bank.bank(ref, freqs, 600e3, 20, out=np.empty((2, 20), complex))  # too few rows
     with pytest.raises(ValueError, match="out must be"):
         filter_bank.bank(ref, freqs, 600e3, 20, out=np.empty((3, 21), complex))  # wrong width
+
+
+def test_overlap_save_section_length_must_cover_the_reference():
+    m = 16
+    ref, rx = cx(m), cx(40)
+    freqs, lags = np.array([0.0, 1000.0, 2000.0]), (-5, 10)
+    with pytest.raises(ValueError, match=rf"got nfft={m - 1}, len\(ref\)={m}"):
+        fb_overlap_save.caf_filterbank_overlap_save(ref, rx, freqs, 600e3, lags, nfft=m - 1)
+    # nfft == len(ref) is the smallest allowed length (one new output per section); it only affects speed, not the CAF
+    smallest, _ = fb_overlap_save.caf_filterbank_overlap_save(ref, rx, freqs, 600e3, lags, nfft=m)
+    default, _ = fb_overlap_save.caf_filterbank_overlap_save(ref, rx, freqs, 600e3, lags)
+    np.testing.assert_allclose(smallest, default, rtol=1e-10, atol=1e-10 * np.abs(default).max())
+    expected = np.stack([caf_direct(ref, rx, freqs, 600e3, lag) for lag in range(lags[0], lags[1] + 1)])
+    np.testing.assert_allclose(smallest, expected, rtol=1e-9, atol=1e-9 * np.abs(expected).max())
+
+
+def test_overlap_save_nfft_is_checked_through_the_public_api_too():
+    p = _pair(n=64)
+    with pytest.raises(ValueError, match=r"nfft must be >= len\(ref\)"):
+        cafest.estimate("filterbank-overlap-save", p.ref, p.rx, GRID, nfft=63)
+
+
+@pytest.mark.parametrize("nfft", [None, 16, 40, 128])
+@pytest.mark.parametrize("lags", [(0, 10), (-15, 3), (60, 70), (150, 199)])
+def test_overlap_save_when_rx_is_much_longer_than_the_lag_window(nfft, lags):
+    # Before the fix the sections of a short window did not reach the end of rx and copying all of rx into the
+    # buffer failed with "could not broadcast"; the other methods handled the same input.
+    m, nx = 16, 200
+    ref, rx = cx(m), cx(nx)
+    freqs = np.array([0.0, 1000.0, 2000.0])
+    got, _ = fb_overlap_save.caf_filterbank_overlap_save(ref, rx, freqs, 600e3, lags, nfft=nfft)
+    expected = np.stack([caf_direct(ref, rx, freqs, 600e3, lag) for lag in range(lags[0], lags[1] + 1)])
+    np.testing.assert_allclose(got, expected, rtol=1e-9, atol=1e-9 * np.abs(expected).max())
+
+
+def test_overlap_save_default_parameters_with_a_long_rx_through_the_public_api():
+    m, nx, delay = 16, 200, 7
+    ref = cx(m)
+    rx = np.zeros(nx, complex)
+    rx[delay : delay + m] = ref
+    r = cafest.estimate("filterbank-overlap-save", ref, rx, GRID, lags=(0, 10))
+    assert r.tau_hat == delay
+
+
+def test_rx_lengths_around_the_end_of_the_section_buffer_are_all_accepted():
+    # The buffer holds the sections that cover the lag window, and rx is copied only as far as it fits: check the
+    # lengths on both sides of the exact capacity, where the number of copied samples switches from len(rx) to it.
+    m, lags, c = 8, (0, 5), 2
+    ref, freqs = cx(m), np.array([0.0, 900.0])
+    _, plan = fb_overlap_save.caf_filterbank_overlap_save(ref, cx(m + lags[1]), freqs, 600e3, lags, c=c)
+    last_block = (lags[1] + m - 1) // plan["step"]  # the output index of the last lag, divided by the step
+    capacity = (last_block + 1) * plan["step"] + plan["nfft"] - (m - 1)  # samples of rx the buffer can hold
+    for nx in (capacity - 1, capacity, capacity + 1, capacity + 5 * plan["nfft"]):
+        rx = cx(nx)
+        got, _ = fb_overlap_save.caf_filterbank_overlap_save(ref, rx, freqs, 600e3, lags, c=c)
+        expected = caf_bank_ref(ref, rx, freqs, 600e3, np.arange(lags[0], lags[1] + 1))
+        np.testing.assert_allclose(got, expected, rtol=1e-10, atol=1e-10, err_msg=f"len(rx) = {nx}")
