@@ -153,3 +153,68 @@ def test_a_larger_step_or_a_narrower_band_brings_a_refused_grid_under_the_limit(
     )
     assert r.diagnostics["n_fine"] == 5 and order * 5 * COMPLEX_BYTES < small_limit
     assert math.isfinite(r.f_hat)
+
+
+# ---- the per-call argument max_fine_bytes
+
+
+@pytest.fixture
+def case():
+    """A signal, the arguments of a call with a small fine grid, and the bytes that call needs."""
+    p = generate(SignalSpec(n=1000, snr_db=20.0, shift=1000.0), seed=1)
+    kwargs = {"order": 20, "step_hz": 1.0}
+    d = cafest.estimate("capon-sample", p.ref, p.rx, GRID, **kwargs).diagnostics
+    return p, kwargs, d["order"] * d["n_fine"] * COMPLEX_BYTES, d["n_fine"]
+
+
+@pytest.mark.parametrize("method", METHODS)
+def test_max_fine_bytes_is_the_exact_limit_of_one_call_and_leaves_the_module_value_alone(method, case):
+    p, kwargs, need, n_fine = case
+    default = cafest.estimate(method, p.ref, p.rx, GRID, **kwargs)
+
+    allowed = cafest.estimate(method, p.ref, p.rx, GRID, max_fine_bytes=need, **kwargs)  # exactly enough
+    assert allowed.f_hat == default.f_hat  # the limit changes nothing but the check
+
+    with pytest.raises(ValueError, match=rf"fine grid of {n_fine} points .* needs .*max_fine_bytes"):
+        cafest.estimate(method, p.ref, p.rx, GRID, max_fine_bytes=need - 1, **kwargs)  # one byte short
+    assert capon_music.MAX_FINE_BYTES == 2**30
+
+
+@pytest.mark.parametrize("method", METHODS)
+def test_max_fine_bytes_wins_over_the_module_value_in_both_directions(method, case, monkeypatch):
+    p, kwargs, need, _ = case
+    monkeypatch.setattr(capon_music, "MAX_FINE_BYTES", need - 1)  # the module value alone would refuse the call
+    with pytest.raises(ValueError, match="the limit is"):
+        cafest.estimate(method, p.ref, p.rx, GRID, **kwargs)
+    assert math.isfinite(cafest.estimate(method, p.ref, p.rx, GRID, max_fine_bytes=need, **kwargs).f_hat)
+
+    monkeypatch.setattr(capon_music, "MAX_FINE_BYTES", 2**40)  # the module value alone would allow the call
+    with pytest.raises(ValueError, match="the limit is"):
+        cafest.estimate(method, p.ref, p.rx, GRID, max_fine_bytes=need - 1, **kwargs)
+
+
+@pytest.mark.parametrize("method", METHODS)
+def test_infinite_max_fine_bytes_lifts_the_limit(method, case, monkeypatch):
+    p, kwargs, need, _ = case
+    monkeypatch.setattr(capon_music, "MAX_FINE_BYTES", need - 1)
+    assert math.isfinite(cafest.estimate(method, p.ref, p.rx, GRID, max_fine_bytes=math.inf, **kwargs).f_hat)
+
+
+@pytest.mark.parametrize("method", METHODS)
+@pytest.mark.parametrize("value", [0, -1, -1.5, math.nan])
+def test_max_fine_bytes_that_is_not_positive_is_rejected(method, value, no_fine_grid):
+    p = generate(SignalSpec(n=200, snr_db=20.0, shift=1000.0), seed=1)
+    with pytest.raises(ValueError, match=r"max_fine_bytes must be > 0, got"):
+        cafest.estimate(method, p.ref, p.rx, GRID, max_fine_bytes=value)
+
+
+@pytest.mark.parametrize("method", METHODS)
+def test_max_fine_bytes_reaches_the_refiner_when_a_lag_window_is_searched(method, case):
+    p, kwargs, need, _ = case
+    # rx is longer than ref, so the coarse lag search runs first; which lag it finds does not matter here (the test
+    # signal is so oversampled that lags 0..5 look alike), only that the refiner then receives the limit
+    rx = np.concatenate([np.zeros(3, complex), p.rx])
+    r = cafest.estimate(method, p.ref, rx, GRID, lags=(0, 5), max_fine_bytes=need, **kwargs)
+    assert r.diagnostics["two_stage"] and math.isfinite(r.f_hat)
+    with pytest.raises(ValueError, match="the limit is"):
+        cafest.estimate(method, p.ref, rx, GRID, lags=(0, 5), max_fine_bytes=need - 1, **kwargs)

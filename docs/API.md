@@ -63,7 +63,7 @@ Signal model: `rx` is `ref` delayed and shifted by one constant `f`, plus noise.
 | `capon-sample` | two-stage | `order` or `order_frac` |
 | `music` | two-stage | `order`, `q`, `driver` (`svd` or `eigh`) |
 
-`capon-burg`, `capon-sample` and `music` raise `ValueError` for an `order` larger than the signal and for a fine grid whose arrays would need more than 1 GiB (`cafest.methods.capon_music.MAX_FINE_BYTES`, assign a larger value to lift it); this happens on very short signals, whose coarse bin `fs/N` is wide.
+`capon-burg`, `capon-sample` and `music` raise `ValueError` for an `order` larger than the signal and for a fine grid whose arrays would need more than 1 GiB (order x fine-grid points x 16 bytes). This happens on very short signals, whose coarse bin `fs/N` is wide, and on long signals with a large `order`. Change the limit for one call with the argument `max_fine_bytes` (bytes, `math.inf` removes it), or for all calls by assigning `cafest.methods.capon_music.MAX_FINE_BYTES` (the default of the argument).
 
 `fft-zeropad`, `czt`, `filterbank-*` and `block-decim` give the CAF on the grid, so their accuracy is limited by `df`. `fft-unpadded` is the coarse spectrum (bins `fs/N` wide) that the refiners start from; the refiners (the last six) locate the peak between bins. Two-stage: with `lags` the method first finds the lag with a coarse `fft-unpadded` search over `lags`, then refines at that lag. What each method does and its known biases: [OVERVIEW.md](OVERVIEW.md).
 
