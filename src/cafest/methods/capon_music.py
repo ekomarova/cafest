@@ -15,14 +15,60 @@ from ..core.api import Result, Stages, methods, register
 from ..core.grid import GridSpec
 from ..core.peak import argmax_abs
 
+# Safety limit, not a derived value: the methods build arrays of (order x fine-grid points) complex numbers. A short
+# signal has a very wide coarse bin (fs/N) and so a very long fine grid (N = 2 at 600 kHz: 60 million points); without
+# the limit the operating system kills the process. It is the default of the `max_fine_bytes` argument of the three
+# methods; pass that argument for one call, or assign a larger value to this attribute to lift the limit for all calls.
+MAX_FINE_BYTES = 2**30
+COMPLEX_BYTES = 16  # bytes of one complex128
+
+
+def _half_points(bin_hz: float, halfwidth_hz: float, halfwidth_min_bins: float, step_hz: float) -> int:
+    """Number of fine-grid points on each side of the centre: w / step_hz rounded up, w = max(halfwidth_hz, ...)."""
+    if not step_hz > 0.0:  # also true for NaN
+        raise ValueError(f"step_hz must be > 0, got {step_hz}")
+    hw = max(halfwidth_hz, halfwidth_min_bins * bin_hz)
+    return int(np.ceil(hw / step_hz))
+
 
 def fine_grid(
     grid: GridSpec, f_c: float, bin_hz: float, halfwidth_hz: float, halfwidth_min_bins: float, step_hz: float
 ) -> np.ndarray:
     """Fine frequency grid f_c +- w with step step_hz (w = max(halfwidth_hz, halfwidth_min_bins * bin_hz))."""
-    hw = max(halfwidth_hz, halfwidth_min_bins * bin_hz)
-    n = int(np.ceil(hw / step_hz))
+    n = _half_points(bin_hz, halfwidth_hz, halfwidth_min_bins, step_hz)
     return f_c + step_hz * np.arange(-n, n + 1)
+
+
+def _check_order_and_memory(
+    n_signal: int,
+    p: int,
+    bin_hz: float,
+    halfwidth_hz: float,
+    halfwidth_min_bins: float,
+    step_hz: float,
+    max_fine_bytes: float | None,
+) -> None:
+    """Raise ValueError before any large allocation if the order, the limit or the fine grid cannot be used.
+
+    The order must satisfy 1 <= p <= n_signal, and p x (fine-grid points) complex numbers must fit into
+    `max_fine_bytes` (None: MAX_FINE_BYTES of this module, read at the call so that assigning it takes effect).
+    """
+    pseudospectra.check_order(p, n_signal)
+    if max_fine_bytes is None:
+        limit = MAX_FINE_BYTES
+    elif max_fine_bytes > 0:
+        limit = max_fine_bytes
+    else:  # also NaN
+        raise ValueError(f"max_fine_bytes must be > 0, got {max_fine_bytes}")
+    n_fine = 2 * _half_points(bin_hz, halfwidth_hz, halfwidth_min_bins, step_hz) + 1
+    need = p * n_fine * COMPLEX_BYTES
+    if need > limit:
+        raise ValueError(
+            f"fine grid of {n_fine} points (coarse bin {bin_hz} Hz, step_hz {step_hz}) with order {p} needs about "
+            f"{need / 2**30:.1f} GiB, the limit is {limit / 2**30:.1f} GiB: increase step_hz, reduce "
+            "halfwidth_hz or halfwidth_min_bins, lower the order, or raise the limit (argument max_fine_bytes, "
+            "default MAX_FINE_BYTES of cafest.methods.capon_music)"
+        )
 
 
 def _coarse(ref: np.ndarray, rx: np.ndarray, grid: GridSpec, stages: Stages, k: int) -> tuple[float, float]:
@@ -70,11 +116,13 @@ def _capon_burg(
     halfwidth_hz: float,
     halfwidth_min_bins: float,
     step_hz: float,
+    max_fine_bytes: float | None,
 ) -> Result:
     """Capon refinement shared by capon-burg (acm='burg') and capon-sample (acm='sample')."""
     n = ref.shape[0]
     f_c, bin_hz = _coarse(ref, rx, grid, stages, k)
     p = _order(method, n, order, order_frac, code_variant)
+    _check_order_and_memory(n, p, bin_hz, halfwidth_hz, halfwidth_min_bins, step_hz, max_fine_bytes)
     with stages("pre"):
         x = rx * np.conj(ref)
         freqs = fine_grid(grid, f_c, bin_hz, halfwidth_hz, halfwidth_min_bins, step_hz)
@@ -119,6 +167,7 @@ def capon_burg(
     halfwidth_hz: float = 50.0,
     halfwidth_min_bins: float = 1.0,
     step_hz: float = 0.01,
+    max_fine_bytes: float | None = None,
 ) -> Result:
     """Capon pseudo-spectrum from a Burg AR fit on a fine grid around the coarse peak.
 
@@ -144,6 +193,10 @@ def capon_burg(
         The half-width is at least this many coarse bins. Default: 1.0.
     step_hz : float, optional
         Step of the fine grid, Hz. Default: 0.01.
+    max_fine_bytes : float, optional
+        Memory limit, bytes: the call is refused when order x fine-grid points x 16 bytes (one complex128 array of the
+        pseudo-spectrum computation; the peak use is larger) exceeds it. Must be > 0; `math.inf` removes
+        the limit. Default: None (MAX_FINE_BYTES of this module, 1 GiB).
 
     Returns
     -------
@@ -153,7 +206,9 @@ def capon_burg(
     Raises
     ------
     ValueError
-        For an unknown `acm`.
+        For an unknown `acm`, an order outside 1..len(ref), `step_hz` <= 0, `max_fine_bytes` <= 0, or a fine grid so
+        large that the working arrays would exceed `max_fine_bytes` (default 1 GiB; typical for a very short signal,
+        whose coarse bin is wide, or for a long signal with a large order).
 
     Notes
     -----
@@ -177,6 +232,7 @@ def capon_burg(
         halfwidth_hz,
         halfwidth_min_bins,
         step_hz,
+        max_fine_bytes,
     )
 
 
@@ -198,6 +254,7 @@ def capon_sample(
     halfwidth_hz: float = 50.0,
     halfwidth_min_bins: float = 1.0,
     step_hz: float = 0.01,
+    max_fine_bytes: float | None = None,
 ) -> Result:
     """Capon pseudo-spectrum from the biased sample autocorrelation matrix on a fine grid around the coarse peak.
 
@@ -223,11 +280,22 @@ def capon_sample(
         The half-width is at least this many coarse bins. Default: 1.0.
     step_hz : float, optional
         Step of the fine grid, Hz. Default: 0.01.
+    max_fine_bytes : float, optional
+        Memory limit, bytes: the call is refused when order x fine-grid points x 16 bytes (one complex128 array of the
+        pseudo-spectrum computation; the peak use is larger) exceeds it. Must be > 0; `math.inf` removes
+        the limit. Default: None (MAX_FINE_BYTES of this module, 1 GiB).
 
     Returns
     -------
     Result
         `caf`: the pseudo-spectrum on the fine grid. diagnostics: coarse_hz, bin_hz, order, acm, n_fine.
+
+    Raises
+    ------
+    ValueError
+        For an order outside 1..len(ref), `step_hz` <= 0, `max_fine_bytes` <= 0, or a fine grid so large that the
+        working arrays would exceed `max_fine_bytes` (default 1 GiB; typical for a very short signal, whose coarse bin
+        is wide, or for a long signal with a large order).
 
     Notes
     -----
@@ -251,6 +319,7 @@ def capon_sample(
         halfwidth_hz,
         halfwidth_min_bins,
         step_hz,
+        max_fine_bytes,
     )
 
 
@@ -275,6 +344,7 @@ def music(
     halfwidth_hz: float = 50.0,
     halfwidth_min_bins: float = 1.0,
     step_hz: float = 0.01,
+    max_fine_bytes: float | None = None,
 ) -> Result:
     """MUSIC pseudo-spectrum on a fine grid around the coarse peak.
 
@@ -308,6 +378,10 @@ def music(
         The half-width is at least this many coarse bins. Default: 1.0.
     step_hz : float, optional
         Step of the fine grid, Hz. Default: 0.01.
+    max_fine_bytes : float, optional
+        Memory limit, bytes: the call is refused when order x fine-grid points x 16 bytes (one complex128 array of the
+        pseudo-spectrum computation; the peak use is larger) exceeds it. Must be > 0; `math.inf` removes
+        the limit. Default: None (MAX_FINE_BYTES of this module, 1 GiB).
 
     Returns
     -------
@@ -318,7 +392,9 @@ def music(
     Raises
     ------
     ValueError
-        For an unknown `driver` or an invalid signal dimension.
+        For an unknown `driver`, an invalid signal dimension, an order outside 1..len(ref), `step_hz` <= 0,
+        `max_fine_bytes` <= 0, or a fine grid so large that the working arrays would exceed `max_fine_bytes` (default
+        1 GiB; typical for a very short signal, whose coarse bin is wide, or for a long signal with a large order).
 
     Examples
     --------
@@ -327,6 +403,7 @@ def music(
     n = ref.shape[0]
     f_c, bin_hz = _coarse(ref, rx, grid, stages, k)
     p = _order("music", n, order, order_frac, code_variant)
+    _check_order_and_memory(n, p, bin_hz, halfwidth_hz, halfwidth_min_bins, step_hz, max_fine_bytes)
     with stages("pre"):
         x = rx * np.conj(ref)
         freqs = fine_grid(grid, f_c, bin_hz, halfwidth_hz, halfwidth_min_bins, step_hz)
