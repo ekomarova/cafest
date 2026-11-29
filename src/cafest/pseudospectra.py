@@ -11,11 +11,16 @@ import scipy.fft
 import scipy.linalg
 
 
+def check_order(p: int, n: int) -> None:
+    """Raise ValueError unless 1 <= p <= n: a p x p matrix needs p samples of the signal of length n."""
+    if not 1 <= p <= n:
+        raise ValueError(f"order must satisfy 1 <= p <= len(x), got p={p}, len(x)={n}")
+
+
 def acm_sample(x: np.ndarray, p: int) -> np.ndarray:
     """Biased sample autocorrelation r[0..p-1] (the matrix built from it is Hermitian positive semi-definite)."""
     n = x.shape[0]
-    if not 1 <= p <= n:
-        raise ValueError("order must satisfy 1 <= p <= len(x)")
+    check_order(p, n)
     nfft = scipy.fft.next_fast_len(n + p, real=False)
     xf = scipy.fft.fft(x, n=nfft)
     c = scipy.fft.ifft(xf * np.conj(xf))  # c[l] = sum_n x[n+l] conj(x[n]) (circular, padded: no wrap for l < p)
@@ -57,10 +62,15 @@ def burg(x: np.ndarray, order: int, ridge: float = 0.0) -> tuple[np.ndarray, flo
     With the default `ridge` = 0 this is the plain recursion (the same fit as the Spectrum library's arburg). A
     positive `ridge` (relative to the signal energy) is added to the denominator of every reflection coefficient, so
     that a noise-free tone gives a small positive error power instead of 0; it also changes noisy fits slightly.
+
+    Raises ValueError for a negative `ridge` or an `order` outside 0 <= order < len(x): every stage of the recursion
+    consumes one sample of the error sequences, and without it the reflection coefficient would be 0/0.
     """
     if ridge < 0.0:
         raise ValueError(f"ridge must be >= 0, got {ridge}")
     x = np.asarray(x, dtype=np.complex128)
+    if not 0 <= order < x.shape[0]:
+        raise ValueError(f"order must satisfy 0 <= order < len(x), got order={order}, len(x)={x.shape[0]}")
     a = np.array([1.0 + 0j])
     p_err = float(np.mean(np.abs(x) ** 2))
     ef, eb = x[1:].copy(), x[:-1].copy()
@@ -96,7 +106,9 @@ def capon_burg_pseudospectrum(x: np.ndarray, p: int, freqs: np.ndarray, fs: floa
     The fit is the plain Burg recursion, the same as Spectrum's (agreement to rounding). Only if it breaks down (error
     power not positive, or the spectrum not finite and positive) is it repeated with BURG_FALLBACK_RIDGE. There is no
     switching threshold: at very high SNR the plain spectrum values are limited by rounding, the peak position is not.
+    Raises ValueError unless 1 <= p <= len(x).
     """
+    check_order(p, x.shape[0])
     with np.errstate(all="ignore"):  # a failed plain fit is detected below, not through warnings
         a, p_err = burg(x, p - 1)
         if p_err > 0.0:
@@ -128,10 +140,10 @@ def noise_subspace(
         w, v = scipy.linalg.eigh(cov)
         s, vecs = w[::-1], v[:, ::-1]
     else:
-        raise ValueError("driver must be 'svd' or 'eigh'")
+        raise ValueError(f"driver must be 'svd' or 'eigh', got {driver!r}")
     m = nsig if nsig is not None else signal_dimension(s, q)
     if not 1 <= m < cov.shape[0]:
-        raise ValueError("signal dimension must satisfy 1 <= nsig < order")
+        raise ValueError(f"signal dimension must satisfy 1 <= nsig < order, got nsig={m}, order={cov.shape[0]}")
     return vecs[:, m:], s, m
 
 
