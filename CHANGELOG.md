@@ -15,3 +15,4 @@ All notable changes to the project will be documented in this file.
 ### Fixed
 - Kept `capon-burg` defined on noise-free tones [#11](https://github.com/ekomarova/cafest/pull/11)
 - Gave `parabolic-interp` and `three-bin-interp` the clear `ValueError` for a band narrower than one bin of the unpadded spectrum [#13](https://github.com/ekomarova/cafest/pull/13)
+- Made `GridSpec` reject NaN, infinity, `fs <= 0`, `df <= 0` and `f_min > f_max` on construction [#19](https://github.com/ekomarova/cafest/pull/19)

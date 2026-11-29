@@ -25,6 +25,8 @@ GridSpec(fs, f_min, f_max, df)
 
 All four numbers are in Hz. The grid points are `f_min, f_min + df, ..., f_max` (both ends included, so `(f_max - f_min) / df` must be an integer).
 
+`GridSpec(...)` raises `ValueError` if a number is NaN or infinite, if `fs` or `df` is not positive, or if `f_min > f_max` (`f_min == f_max` is a grid of one point). Whether `(f_max - f_min) / df` and `fs / df` are integers is checked only by the methods that need it.
+
 | field | meaning |
 |---|---|
 | `fs` | sampling rate of `ref` and `rx` |
