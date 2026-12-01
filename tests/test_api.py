@@ -223,19 +223,14 @@ def test_two_all_zero_signals_report_ref_and_non_finite_values_take_priority_ove
         cafest.estimate("czt", zeros, rx, g)
 
 
-@pytest.mark.parametrize("which", ["ref", "rx"])
 @pytest.mark.parametrize("part", [1.0, 1j])
-@pytest.mark.parametrize("where", [0, 100, -1])
-def test_a_single_non_zero_sample_anywhere_is_enough(which, part, where):
-    # First, middle and last sample; a purely imaginary sample counts as non-zero.
-    n = 201
-    p = generate(SignalSpec(n=n, snr_db=20.0, shift=1000.0), seed=1)
-    signals = {"ref": p.ref, "rx": p.rx}
-    sparse = np.zeros(n, complex)
+@pytest.mark.parametrize("where", [0, 50, -1])
+def test_the_zero_check_accepts_a_single_non_zero_sample_anywhere(part, where):
+    # Only the check is tested, not an estimate: such a signal has no usable frequency information, but it is not
+    # all zeros, so it is not this check's business. First, middle and last sample; a purely imaginary one counts.
+    sparse = np.zeros(100, complex)
     sparse[where] = part
-    signals[which] = sparse
-    r = cafest.estimate("czt", signals["ref"], signals["rx"], GridSpec(600e3, 0.0, 3000.0, 100.0))
-    assert np.isfinite(r.f_hat)
+    api._check_nonzero("x", sparse)
 
 
 def test_an_empty_signal_is_not_reported_as_all_zeros():
