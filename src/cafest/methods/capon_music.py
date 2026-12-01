@@ -137,7 +137,7 @@ def _capon_burg(
         with stages("mid"):
             pk = pseudospectra.capon_burg_pseudospectrum(x, p, freqs, grid.fs)
     else:
-        raise ValueError("acm must be 'sample' or 'burg'")
+        raise ValueError(f"acm must be 'sample' or 'burg', got {acm!r}")
     with stages("post"):
         j = argmax_abs(pk)
     return Result(

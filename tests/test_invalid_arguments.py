@@ -1,4 +1,5 @@
-"""Arguments that a method cannot use raise ValueError with the offending values: K, base."""
+"""Arguments that a method cannot use raise ValueError with the offending values: K, base, coarse, fine, acm, d,
+the grid origin."""
 
 from __future__ import annotations
 
@@ -49,3 +50,36 @@ def test_unknown_base_of_parabolic_interp_is_rejected_with_its_value(lags):
     p = _pair()
     with pytest.raises(ValueError, match=r"base must be 'fft-unpadded', 'fft-zeropad' or 'czt', got 'dft'"):
         cafest.estimate("parabolic-interp", p.ref, p.rx, GRID, lags=lags, base="dft")
+
+
+@pytest.mark.parametrize("lags", [None, (0, 3)])
+def test_unknown_coarse_method_of_hierarchical_is_rejected_with_its_value(lags):
+    p = _pair()
+    with pytest.raises(ValueError, match=r"coarse must be 'fft-unpadded' or 'parabolic-interp', got 'czt'"):
+        cafest.estimate("hierarchical", p.ref, p.rx, GRID, lags=lags, coarse="czt")
+
+
+@pytest.mark.parametrize("lags", [None, (0, 3)])
+def test_unknown_fine_method_of_hierarchical_is_rejected_with_its_value(lags):
+    p = _pair()
+    msg = r"fine must be 'czt', 'filterbank-overlap-save' or 'filterbank-scipy', got 'fft-zeropad'"
+    with pytest.raises(ValueError, match=msg):
+        cafest.estimate("hierarchical", p.ref, p.rx, GRID, lags=lags, fine="fft-zeropad")
+
+
+@pytest.mark.parametrize("lags", [None, (0, 3)])
+def test_unknown_acm_of_capon_burg_is_rejected_with_its_value(lags):
+    p = _pair()
+    with pytest.raises(ValueError, match=r"acm must be 'sample' or 'burg', got 'toeplitz'"):
+        cafest.estimate("capon-burg", p.ref, p.rx, GRID, lags=lags, acm="toeplitz")
+
+
+def test_f_min_off_the_df_grid_of_an_fft_method_is_rejected_with_both_numbers():
+    p = _pair()
+    off_node = GridSpec(FS, 50.0, 3050.0, 100.0)  # the span is a multiple of df, the origin is half a step off
+    with pytest.raises(
+        ValueError, match=r"f_min must be a multiple of df for FFT-based methods, got f_min=50\.0, df=100\.0"
+    ):
+        off_node.bin_indices()
+    with pytest.raises(ValueError, match=r"got f_min=50\.0, df=100\.0"):
+        cafest.estimate("fft-zeropad", p.ref, p.rx, off_node)

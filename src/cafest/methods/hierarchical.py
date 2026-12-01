@@ -78,7 +78,7 @@ def hierarchical(
     elif coarse == "parabolic-interp":
         cres = reg["parabolic-interp"].fn(ref, rx, grid, stages=stages, base="fft-unpadded", k=k)
     else:
-        raise ValueError("coarse must be 'fft-unpadded' or 'parabolic-interp'")
+        raise ValueError(f"coarse must be 'fft-unpadded' or 'parabolic-interp', got {coarse!r}")
     bin_hz = cres.diagnostics["bin_hz"]
     hw = max(halfwidth_hz, halfwidth_min_bins * bin_hz)
     npts = int(np.ceil(hw / step_hz))
@@ -89,7 +89,7 @@ def hierarchical(
     elif fine in ("filterbank-overlap-save", "filterbank-scipy"):
         fres = reg[fine].fn(ref, rx, fgrid, stages=stages, **({"c": c} if fine == "filterbank-overlap-save" else {}))
     else:
-        raise ValueError("fine must be 'czt', 'filterbank-overlap-save' or 'filterbank-scipy'")
+        raise ValueError(f"fine must be 'czt', 'filterbank-overlap-save' or 'filterbank-scipy', got {fine!r}")
     return Result(
         fres.f_hat,
         None,

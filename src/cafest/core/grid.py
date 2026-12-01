@@ -65,7 +65,9 @@ class GridSpec:
         """Indices into an nfft-point FFT (negative frequencies wrap) for every grid frequency."""
         q = self.f_min / self.df
         if abs(q - round(q)) > 1e-9:
-            raise ValueError("f_min must be a multiple of df for FFT-based methods")
+            raise ValueError(
+                f"f_min must be a multiple of df for FFT-based methods, got f_min={self.f_min}, df={self.df}"
+            )
         return (int(round(q)) + np.arange(self.n_points)) % self.nfft
 
 

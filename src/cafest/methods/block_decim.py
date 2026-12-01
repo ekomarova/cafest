@@ -44,9 +44,9 @@ def caf_blockdecim(
     p_matrix_bytes_max, alias_limit_hz); d = 1 is the exact CAF."""
     m, nx = ref.shape[0], rx.shape[0]
     lo, hi = check_lags(lags, m, nx)
-    d = int(d)
+    d_arg, d = d, int(d)
     if d < 1 or m // d < 1:
-        raise ValueError("d must satisfy 1 <= d <= len(ref)")
+        raise ValueError(f"d must satisfy 1 <= d <= len(ref) = {m}, got d={d_arg}")
     n_blocks = m // d
     lp = grid.fs / (d * grid.df)
     if abs(lp - round(lp)) > 1e-9:

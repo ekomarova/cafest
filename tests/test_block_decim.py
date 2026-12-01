@@ -94,8 +94,21 @@ def test_argument_validation():
 
 def test_d_larger_than_the_reference_is_rejected():
     ref, rx = cx(7), cx(30)  # 7 // 8 = 0 blocks
-    with pytest.raises(ValueError, match="d must satisfy"):
+    with pytest.raises(ValueError, match=r"d must satisfy 1 <= d <= len\(ref\) = 7, got d=8"):
         cafest.estimate("block-decim", ref, rx, GRID, lags=(-6, 29), d=8)
+
+
+@pytest.mark.parametrize("d", [0, -3])
+def test_d_below_one_is_rejected_with_its_value(d):
+    ref, rx = cx(40), cx(110)
+    with pytest.raises(ValueError, match=rf"d must satisfy 1 <= d <= len\(ref\) = 40, got d={d}"):
+        cafest.estimate("block-decim", ref, rx, GRID, lags=(0, 10), d=d)
+
+
+def test_a_fractional_d_is_reported_as_given_not_as_truncated():
+    ref, rx = cx(40), cx(110)
+    with pytest.raises(ValueError, match=r"got d=0\.5"):
+        cafest.estimate("block-decim", ref, rx, GRID, lags=(0, 10), d=0.5)
 
 
 def _differs(fn, exp):
