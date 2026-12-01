@@ -2,7 +2,7 @@
 
 All notable changes to the project will be documented in this file.
 
-## [0.1.0] - 2026-MM-DD
+## [0.1.0] - 2026-12-01
 ### Added
 - Added `cafest.estimate(method, ref, rx, grid, ...)`: one call for 13 estimators of the frequency shift, with a known delay or a search over a window of lags (`lags=(lo, hi)`)
 - Added the CAF methods on a frequency grid: `fft-zeropad`, `czt`, `filterbank-overlap-save`, `filterbank-scipy`, `block-decim`, and the coarse spectrum `fft-unpadded`

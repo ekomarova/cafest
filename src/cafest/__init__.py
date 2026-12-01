@@ -7,4 +7,4 @@ from .core.api import Result, estimate  # noqa: F401
 from .core.api import methods as list_methods  # noqa: F401
 from .core.grid import GridSpec  # noqa: F401
 
-__version__ = "0.1.0.dev0"
+__version__ = "0.1.0"
