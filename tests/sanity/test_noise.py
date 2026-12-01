@@ -64,6 +64,7 @@ COMPARED_METHODS = [
     ("fft-zeropad", {}),
     ("czt", {}),
     ("hierarchical", {"step_hz": ex.REFINE_STEP_HZ}),
+    ("dtft-newton", {}),
     ("three-bin-interp", {"variant": "candan"}),
     ("three-bin-interp", {"variant": "jacobsen"}),
     ("three-bin-interp", {"variant": "logparabola"}),
@@ -142,23 +143,30 @@ def test_rmse_against_the_tone_bound(case):
         # the CAF peak is the maximum-likelihood estimate and the SNR is far above threshold: bound noise plus rounding
         lo, hi = _quantised_interval(crb, ex.REFINE_STEP_HZ, RUNS)
         assert lo <= rm <= hi
+    if case[0] == "dtft-newton":
+        # the same estimator without a grid: the error is the estimation noise alone
+        lo, hi = _gaussian_interval(crb, RUNS)
+        assert lo <= rm <= hi
 
 
 @pytest.mark.parametrize("axis,values", [("snr", [0.0, 5.0, 10.0, 15.0, 20.0]), ("n", [1000, 5000, 10000])])
 def test_rmse_follows_the_bound_with_snr_and_with_length(axis, values):
     r = 100
-    hier, czt = [], []
+    hier, czt, newton = [], [], []
     for v in values:
         n, snr = (SIGNAL_LEN, v) if axis == "snr" else (v, 10.0)
         data = _realisations(r, n, snr, "rx", 2)
         hier.append(_rmse(_errors("hierarchical", data, GRID_1HZ, step_hz=ex.REFINE_STEP_HZ)))
         czt.append(_rmse(_errors("czt", data, GRID_1HZ)))
+        newton.append(_rmse(_errors("dtft-newton", data, GRID_1HZ)))
         crb = _crb(n, snr)
         # each point matches its own prediction: bound noise plus rounding to the grid
         lo, hi = _quantised_interval(crb, ex.REFINE_STEP_HZ, r)
         assert lo <= hier[-1] <= hi, (axis, v, hier[-1], lo, hi)
         lo, hi = _quantised_interval(crb, GRID_1HZ.df, r)
         assert lo <= czt[-1] <= hi, (axis, v, czt[-1], lo, hi)
+        lo, hi = _gaussian_interval(crb, r)
+        assert lo <= newton[-1] <= hi, (axis, v, newton[-1], lo, hi)
 
 
 def test_zero_padded_fft_rmse_is_the_bound_plus_rounding_to_the_grid():

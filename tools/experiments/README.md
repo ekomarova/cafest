@@ -5,7 +5,7 @@
 Runs one parameter of one method over a list of values on signals you pass in, and reports the error, the time and a
 suggested value. Use it to choose a default for your own data: `order_frac` of `capon-burg`, `capon-sample` and
 `music`, `c` of `filterbank-overlap-save`, `step_hz` or `halfwidth_hz` of the fine grid, `d` of `block-decim`, `k` of
-`fft-unpadded`, `q` of `music`, or any other keyword argument of a method.
+`fft-unpadded`, `q` of `music`, `tol_hz` of `dtft-newton`, or any other keyword argument of a method.
 
 The signals are not generated here: make them with `cafest.signals` or take them from anywhere. The defaults of the
 package were chosen on one synthetic development set (N = 10000, fs = 600 kHz); other N, SNR or band can have another

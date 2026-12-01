@@ -148,7 +148,7 @@ A stage the method does not have is `0.0` (for example `mid` of `czt`).
 ### Notes
 
 - A band narrower than the FFT bin spacing `fs/N` holds no bin, so `fft-unpadded` and the methods built on it
-  (`parabolic-interp`, `three-bin-interp`, `hierarchical`, `capon-*`, `music`) are reported as `skipped`. Use a wider
+  (`parabolic-interp`, `three-bin-interp`, `hierarchical`, `dtft-newton`, `capon-*`, `music`) are reported as `skipped`. Use a wider
   band or a larger `n`. For a table over several `n`, the full band (`f_min=0`, `f_max=10000`) works for all of them,
   but the filter banks are then much slower.
 - A method that cannot run is reported in its row and the run goes on; a bad grid or signals stop it before the start.
