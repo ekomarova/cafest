@@ -54,6 +54,10 @@ path = "src/cafest/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/cafest"]
 
+# CI configuration is of no use to a user
+[tool.hatch.build.targets.sdist]
+exclude = ["/.github"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
