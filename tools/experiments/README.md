@@ -3,9 +3,8 @@
 ## sweep_parameter.py
 
 Runs one parameter of one method over a list of values on signals you pass in, and reports the error, the time and a
-suggested value. Use it to choose a default for your own data: `order_frac` of `capon-burg`, `capon-sample` and
-`music`, `c` of `filterbank-overlap-save`, `step_hz` or `halfwidth_hz` of the fine grid, `d` of `block-decim`, `k` of
-`fft-unpadded`, `q` of `music`, `tol_hz` of `dtft-newton`, or any other keyword argument of a method.
+suggested value. Use it to choose a default for your own data, for example `order_frac` of `capon-burg`, `capon-sample` and
+`music`, `c` of `filterbank-overlap-save` or `step_hz` of the fine grid; any keyword argument of a method can be swept.
 
 The signals are not generated here: make them with `cafest.signals` or take them from anywhere. The defaults of the
 package were chosen on one synthetic development set (N = 10000, fs = 600 kHz); other N, SNR or band can have another
@@ -51,19 +50,18 @@ sweep("filterbank-overlap-save", "c", [1, 2, 4, 8], windows, narrow, criterion="
 | `method`, `param` | registry name of the method and the name of its keyword argument to sweep; an unknown name raises `ValueError` listing the valid ones |
 | `values` | the values to try, in any order; numbers or other values such as `"svd"` and `"eigh"` |
 | `cases` | `{group name: Group(pairs, params)}`. `pairs` is a list of `(ref, rx, shift)`: 1-D signals of equal length and the true shift in Hz (`None` if unknown). `params` is a dict of extra keyword arguments of `estimate()` for this group, such as `lags`; it must not contain `param`. The lag is not searched unless `lags` is given |
-| `grid` | `GridSpec(fs, f_min, f_max, df)` that every call searches; `fs` must be the real sampling rate of the signals |
+| `grid` | `GridSpec(fs, f_min, f_max, df)` that every call searches, see [API.md](../../docs/API.md#gridspec) |
 | `criterion` | `"rmse"`: score by the RMSE of the frequency estimate, needs a true shift for every pair. `"time"`: score by the seconds per call, no shifts needed. Default `"rmse"` |
 | `tolerance` | with `"rmse"`: how much worse than the best score a value may be and still be suggested if it is faster. At least 1. Default 1.10 |
 | `reps` | timed calls per pair; the fastest is kept, after one untimed warm-up call when `reps > 1`. With 1 the first call includes FFT planning and cold caches, so use 3 or more when the time decides. Default 1 |
 | `out_path` | JSON file for the result; its folder is created if missing; `None` writes no file |
 | `verbose` | print the table. Default `True` |
 
-Groups are for conditions that must count equally, for example one group per SNR or per lag window.
-
 ### How the score and the suggestion work
 
-For every group the metric (RMSE or time) of a value is divided by the smallest metric of that group over all
-values. The score of a value is the mean of these ratios over the groups, so 1.0 means best in every group.
+Groups are for conditions that must count equally, for example one group per SNR or per lag window. For every group
+the metric (RMSE or time) of a value is divided by the smallest metric of that group over all values. The score of a
+value is the mean of these ratios over the groups, so 1.0 means best in every group.
 
 - `criterion="rmse"`: the suggested value is the fastest one whose score is within `tolerance` times the best score.
   This picks a cheap setting that is almost as good as the best one.
@@ -86,9 +84,9 @@ music: order_frac, criterion rmse, groups ['0 dB', '20 dB']
 The RMSE is per group, the time is the mean over the pairs of a group. The example is from small test signals
 (N = 2000, 5 pairs per group), only to show the format.
 
-When the best value is the largest or the smallest of numeric `values`, the last line says so: the metric may keep
-improving beyond it, so try more values. For a parameter that cannot go lower, such as `c = 1`, the warning on the
-lower edge can be ignored.
+If the best value is the largest or the smallest of numeric `values`, the last line says so (`at_edge` in the JSON): the
+metric may keep improving beyond it, so try more values. For a parameter that cannot go lower, such as `c = 1`, ignore
+the lower-edge warning.
 
 ### Output
 
@@ -104,9 +102,8 @@ lower edge can be ignored.
 `info` is the scalar diagnostics of the first pair of the group (for example `order` and `n_fine` for `music`, `nfft` and
 `n_blocks` for `filterbank-overlap-save`).
 
-Invalid input raises `ValueError` with the offending values: an unknown method or parameter, no values, an empty
-group, signals that are not 1-D or have unequal length, NaN or infinity, a missing shift with `criterion="rmse"`,
-`tolerance` below 1, `reps` below 1.
+Invalid input raises `ValueError` with the offending values (an unknown method or parameter, no values, an empty group,
+bad signals, a missing shift with `criterion="rmse"`, `tolerance` or `reps` below 1).
 
 ### Notes
 

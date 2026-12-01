@@ -192,7 +192,9 @@ def capon_burg(
     halfwidth_min_bins : float, optional
         The half-width is at least this many coarse bins. Default: 1.0.
     step_hz : float, optional
-        Step of the fine grid, Hz. Default: 0.01.
+        Step of the fine grid, Hz. Default: 0.01. The fine band is at least `halfwidth_min_bins` coarse bins (fs/N)
+        wide, so for a high sampling rate or a short signal the grid, and the cost, grow; in a one-off check at
+        fs = 6 MHz, N = 10000, step_hz = 0.1 restored the cost without a noticeable loss of accuracy.
     max_fine_bytes : float, optional
         Memory limit, bytes: the call is refused when order x fine-grid points x 16 bytes (one complex128 array of the
         pseudo-spectrum computation; the peak use is larger) exceeds it. Must be > 0; `math.inf` removes
@@ -279,7 +281,9 @@ def capon_sample(
     halfwidth_min_bins : float, optional
         The half-width is at least this many coarse bins. Default: 1.0.
     step_hz : float, optional
-        Step of the fine grid, Hz. Default: 0.01.
+        Step of the fine grid, Hz. Default: 0.01. The fine band is at least `halfwidth_min_bins` coarse bins (fs/N)
+        wide, so for a high sampling rate or a short signal the grid, and the cost, grow; in a one-off check at
+        fs = 6 MHz, N = 10000, step_hz = 0.1 restored the cost without a noticeable loss of accuracy.
     max_fine_bytes : float, optional
         Memory limit, bytes: the call is refused when order x fine-grid points x 16 bytes (one complex128 array of the
         pseudo-spectrum computation; the peak use is larger) exceeds it. Must be > 0; `math.inf` removes
@@ -377,7 +381,9 @@ def music(
     halfwidth_min_bins : float, optional
         The half-width is at least this many coarse bins. Default: 1.0.
     step_hz : float, optional
-        Step of the fine grid, Hz. Default: 0.01.
+        Step of the fine grid, Hz. Default: 0.01. The fine band is at least `halfwidth_min_bins` coarse bins (fs/N)
+        wide, so for a high sampling rate or a short signal the grid, and the cost, grow; in a one-off check at
+        fs = 6 MHz, N = 10000, step_hz = 0.1 restored the cost without a noticeable loss of accuracy.
     max_fine_bytes : float, optional
         Memory limit, bytes: the call is refused when order x fine-grid points x 16 bytes (one complex128 array of the
         pseudo-spectrum computation; the peak use is larger) exceeds it. Must be > 0; `math.inf` removes

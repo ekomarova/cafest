@@ -188,7 +188,9 @@ def estimate(
 
     Without `lags` the delay is known: `ref` and `rx` have equal length and are aligned. With `lags=(lo, hi)` the
     integer lags in that window are searched (rx is zero-extended and may be longer than `ref`) and the result has
-    tau_hat.
+    tau_hat. A method that cannot search lags itself (the two-stage methods of docs/API.md) first finds the lag with a
+    coarse `fft-unpadded` search over the window, using the same `k` if one is given, and then runs at that lag;
+    tau_hat is that coarse lag, and `diagnostics` holds coarse_f_hat, coarse_tau and two_stage=True.
 
     Raises KeyError for an unknown method and ValueError for invalid signals (not 1-D, containing NaN or inf, or
     all zeros) or lags.

@@ -4,7 +4,7 @@
 
 ## How it works
 
-Given a reference `ref` and a received signal `rx`, `cafest` evaluates the CAF and takes its maximum. The grid methods compute the CAF at every frequency of the requested grid, so their accuracy is limited by the step `df`. `fft-unpadded` takes the FFT of the product without zero padding: its bins are `fs/N` wide, so it gives only a coarse peak, and it is the starting point of the refiners, which locate the peak between bins. The delay is either known or searched over a window of lags (`lags`). With `lags` the refiners first find the lag with a coarse `fft-unpadded` search, then refine the frequency at that lag; `parabolic-interp` can instead start from `fft-zeropad` or `czt`, `hierarchical` ends with a fine `czt` or filter-bank search in a narrow band, and `dtft-newton` finds the peak between the bins with Newton's method, with no fine grid.
+Given a reference `ref` and a received signal `rx`, `cafest` evaluates the CAF and takes its maximum. The grid methods compute the CAF at every frequency of the requested grid, so their accuracy is limited by the step `df`. `fft-unpadded` takes the FFT of the product without zero padding: its bins are `fs/N` wide, so it gives only a coarse peak. The refiners (`parabolic-interp`, `three-bin-interp`, `hierarchical`, `dtft-newton`, `capon-burg`, `capon-sample`, `music`) start from that peak (`parabolic-interp` can use `fft-zeropad` or `czt` instead) and locate the maximum between the bins. The delay is either known or searched over a window of lags (`lags`); with `lags` the refiners first find the lag with a coarse `fft-unpadded` search, then refine the frequency at that lag.
 
 ## Methods and their sources
 
@@ -31,14 +31,9 @@ The heavy numerical steps (FFT, CZT, convolution, SVD, matrix products) call Sci
 
 ## Signal model
 
-All methods assume one constant frequency shift of the same waveform, `rx[n] = ref[n - d] * exp(j*2*pi*f*n/fs)` plus noise, for complex envelopes. The bandwidth does not matter. Not modelled: scaling of the time axis (the wideband ambiguity function; the model holds while `(shift / carrier) * B * T << 1`), a drifting shift and several shifts in one pair.
+All methods assume one constant frequency shift of the same waveform, `rx[n] = ref[n - d] * exp(j*2*pi*f*n/fs)` plus noise, for complex envelopes. Not modelled: scaling of the time axis (the wideband ambiguity function; the model holds while `(shift / carrier) * B * T << 1`), a drifting shift and several shifts in one pair.
 
-A one-off check (not in the test suite; `N` = 10000, SNR 10 dB) of MSK at 62.5 samples per bit against MSK, PSK2, PSK4 and QAM16 at 3 to 6 samples per bit (1 to 2 Mbit/s at 6 MHz; set `fs` and `bitrate` in `SignalSpec`):
-
-- The accuracy of the methods does not depend on the bandwidth: `czt`, `fft-zeropad`, `block-decim` and `hierarchical` stay within 1.3 times the Cramér–Rao bound.
-- The coarse lag stage of the refiners found the true lag in 30 % of 20 runs on the narrow MSK and in 20 of 20 on the wide signals.
-- `three-bin-interp` (`jacobsen`, `candan`) is 6.5 to 24 times the bound for QAM16 (1.1 to 1.6 for MSK, PSK2, PSK4), because the amplitude of `rx * conj(ref)` varies.
-- At 6 MHz `fft-zeropad`, `block-decim`, `hierarchical`, `capon-*` and `music` are slower: the FFT is padded to `fs / df` points, and the fine band of the refiners grows with the coarse bin `fs / N` at a fixed step of 0.01 Hz. `step_hz` = 0.1 restores the cost without a noticeable loss of accuracy.
+In a one-off check (not in the test suite; `N` = 10000, SNR 10 dB) the bandwidth did not affect accuracy: for MSK at 62.5 samples per bit and for MSK, PSK2, PSK4 and QAM16 at 3 to 6 samples per bit (1 to 2 Mbit/s at 6 MHz), `czt`, `fft-zeropad`, `block-decim` and `hierarchical` stayed within 1.3 times the Cramér–Rao bound.
 
 ## Input data
 
@@ -54,11 +49,6 @@ A one-off check (not in the test suite; `N` = 10000, SNR 10 dB) of MSK at 62.5 s
 | Wideband Doppler, a drifting shift, several shifts | Outside the model. |
 | Coloured noise, I/Q imbalance, a DC offset | Not checked. |
 
-
-## Test data
-
-`generate(SignalSpec(...), seed)` in `cafest.signals` returns a pair `ref`, `rx`. The reference is a complex baseband signal with a carrier (default `fs` = 600 kHz, carrier 30 kHz, 9600 bit/s, 10000 samples; `msk`, `psk2`, `psk4` or `qam16`) with random symbols. `rx` is the reference, optionally delayed (the delay may be fractional) and multiplied by `exp(j*2*pi*shift*n/fs)`, plus complex Gaussian noise at the requested SNR (`noisy="rx"`: only `rx` is noisy, `"both"`: the reference too). Symbols and noise come from independent streams of one `numpy.random.SeedSequence`, so a seed reproduces a pair.
-
 ## What is checked
 
 - All CAF methods (`fft-zeropad`, `czt`, `filterbank-overlap-save`, `filterbank-scipy`, `block-decim` with `d=1`) give the same CAF as the direct sum from the definition.
@@ -67,15 +57,15 @@ A one-off check (not in the test suite; `N` = 10000, SNR 10 dB) of MSK at 62.5 s
 
 ## Known limitations
 
-Found in the sanity tests (`tests/sanity/`); they matter when choosing parameters and are not defects.
+Found in the sanity tests (`tests/sanity/`), except where marked as a one-off check; they matter when choosing parameters and are not defects.
 
 - **Lag bias in the lag search.** The CAF is a plain sum over the overlap, so for short, strongly oversampled signals (MSK, 62.5 samples per bit, N = 2000) the maximum can fall one sample towards lag 0 (a delay of 7 gave 6). PSK2 does not show it, and it disappears when `rx` is long enough that all of `ref` overlaps at every lag.
-- **Refiners pick the lag with the unpadded coarse stage.** For MSK with a shift between FFT bins that lag curve is flat and scalloping can move its maximum by up to 2 samples; the grid methods find the lag from the fine grid.
+- **Refiners pick the lag with the unpadded coarse stage.** For MSK with a shift between FFT bins that lag curve is flat and scalloping can move its maximum by up to 2 samples; the grid methods find the lag from the fine grid. In a one-off check (not in the test suite; `N` = 10000, SNR 10 dB) the true lag was found in 6 of 20 runs on MSK at 62.5 samples per bit and in 20 of 20 on MSK, PSK2, PSK4 and QAM16 at 3 to 6 samples per bit.
 - **`parabolic-interp`** on an unpadded spectrum is biased by up to 0.234 bin without noise; on a fine grid the bias is negligible.
-- **`dtft-newton`** searches one coarse bin on each side of the strongest in-band bin and is not clipped to the grid: when the true peak lies just beyond the band edge the result is outside the band, by at most one coarse bin (`fs/N`). If the strongest bin is a noise peak (SNR below the threshold of the coarse stage), it refines that peak, like every refiner. Newton's method needs a negative curvature at each step; otherwise, or after `max_iter` steps, a bounded search of the same interval takes over (`diagnostics["fallback"]` is then `True`). Compared with a dense search of the direct sum, the result differs by less than `sqrt(eps) * fs / N` (about 9e-6 Hz at `fs` = 600 kHz and `N` = 1000): that is the limit of any search that compares values of `|A|`, which is flat at its peak, not an error of the method.
-- **`three-bin-interp`:** `jacobsen` and `candan` assume a tone that fills the whole frame (error below 5e-6 bin, but about 0.006 bin at 96% coverage and 0.14 bin at 75%); `logparabola` is exact only for a Gaussian peak (bias up to 0.166 bin on a rectangular-window spectrum). They also fail on QAM16 (see "Signal model").
-- **`capon-burg` on a noise-free tone.** A tone is predicted exactly, so the Burg fit's prediction-error power is 0 or rounding noise and the Capon spectrum divides by it; the Spectrum library has the same limit (its `arburg` raises a `ValueError` for more than half of noise-free tones). `capon-burg` uses the plain Burg fit and agrees with Spectrum's `minvar` to rounding wherever Spectrum returns a result (tests: `tests/test_capon_burg_noiseless.py`). Only if the plain fit breaks down is it repeated with a small ridge (`BURG_FALLBACK_RIDGE` = 1e-8, found by trying values, not derived), so the peak stays at the tone instead of NaN. At very high SNR (above about 90 dB) the spectrum values of the plain fit are limited by rounding, as in Spectrum; the peak position stays right.
-- **`capon-sample` and `music`** at the order `p = 0.05 N` cost about `p^2 * F` operations (a few seconds per call at `N = 10000`, `F = 12001`) and use the autocorrelation of one record: two tones half a resolution cell apart (0.5 fs/N) are not resolved at N = 256, 30 dB. The default 0.05 is the largest order fraction tried on a development data set (N = 10000, SNR 0 to 20 dB), where the error was still falling; it is not a proven optimum. To choose the order or another parameter for your signals, see `tools/experiments/README.md`.
+- **`dtft-newton`** searches one coarse bin on each side of the strongest in-band bin and is not clipped to the grid: when the true peak lies just beyond the band edge the result is outside the band, by at most one coarse bin (`fs/N`). If the strongest bin is a noise peak (SNR below the threshold of the coarse stage), it refines that peak, like every refiner. Compared with a dense search of the direct sum, the result differs by less than `sqrt(eps) * fs / N` (about 9e-6 Hz at `fs` = 600 kHz and `N` = 1000): that is the limit of any search that compares values of `|A|`, which is flat at its peak, not an error of the method. The Newton step and its fallback: `help(cafest.methods.dtft_newton.dtft_newton)`.
+- **`three-bin-interp`:** `jacobsen` and `candan` assume a tone that fills the whole frame (error below 5e-6 bin, but about 0.006 bin at 96% coverage and 0.14 bin at 75%); `logparabola` is exact only for a Gaussian peak (bias up to 0.166 bin on a rectangular-window spectrum). They also fail on QAM16, where the amplitude of `rx * conj(ref)` varies: in a one-off check (not in the test suite; `N` = 10000, SNR 10 dB) the error was 6.5 to 24 times the Cramér–Rao bound, against 1.1 to 1.6 for MSK, PSK2 and PSK4.
+- **`capon-burg` on a noise-free tone.** A tone is predicted exactly, so the Burg fit's prediction-error power is 0 or rounding noise and the Capon spectrum divides by it; the Spectrum library has the same limit. `capon-burg` uses the plain Burg fit and agrees with Spectrum's `minvar` to rounding wherever Spectrum returns a result (`tests/test_capon_burg_noiseless.py`); only if the plain fit breaks down is it repeated with a small ridge, so the peak stays at the tone instead of NaN. Above about 90 dB SNR the spectrum values are limited by rounding, as in Spectrum; the peak position stays right. The ridge: `help(cafest.pseudospectra.capon_burg_pseudospectrum)`.
+- **`capon-sample` and `music`** at the order `p = 0.05 N` cost about `p^2 * F` operations (a few seconds per call at `N = 10000`, `F = 12001`) and use the autocorrelation of one record: two tones half a resolution cell apart (0.5 fs/N) are not resolved at N = 256, 30 dB. The default order is not a proven optimum (see the `order` docstring); to choose it or another parameter for your signals, see `tools/experiments/README.md`.
 
 ## References
 
@@ -96,4 +86,4 @@ Found in the sanity tests (`tests/sanity/`); they matter when choosing parameter
 15. R. Tolimieri, S. Winograd, "Computing the ambiguity surface", *IEEE Trans. Acoust., Speech, Signal Process.* ASSP-33(5), 1985, pp. 1239-1245.
 16. L. R. Rabiner, B. Gold, *Theory and Application of Digital Signal Processing*, Prentice-Hall, Englewood Cliffs, NJ, 1975.
 
-The originals of [4], [10], [11], [12] and [15] were not consulted; the formulas that depend on them (the Jacobsen formula, the tone bound) were verified by independent derivation and numerical tests.
+The originals of [4], [10], [11], [12] and [15] were not consulted; the formulas that depend on them (the Jacobsen formula, the Cramér–Rao bound for a tone) were verified by independent derivation and numerical tests.
