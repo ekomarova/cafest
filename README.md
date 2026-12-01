@@ -17,16 +17,19 @@ import cafest
 from cafest import GridSpec
 from cafest.signals import SignalSpec, generate
 
-pair = generate(SignalSpec(shift=2345.6, snr_db=10.0), seed=1)   # test signals: pair.ref, pair.rx
+pair = generate(SignalSpec(shift=2345.6, snr_db=10.0), seed=1)   # test signals: pair.ref, pair.rx; the true shift is 2345.6 Hz
 grid = GridSpec(fs=600e3, f_min=0.0, f_max=10e3, df=1.0)          # frequencies to search, Hz
 
-print(cafest.estimate("czt", pair.ref, pair.rx, grid).f_hat)           # 2346.0 (nearest node of the 1 Hz grid)
-print(cafest.estimate("hierarchical", pair.ref, pair.rx, grid).f_hat)  # 2345.54 (refined)
+for method in ("fft-unpadded", "czt", "hierarchical"):
+    print(method, cafest.estimate(method, pair.ref, pair.rx, grid).f_hat)
+# fft-unpadded 2340.0    the nearest bin of the FFT, 60 Hz wide
+# czt 2346.0             the nearest node of the 1 Hz grid
+# hierarchical 2345.54   refined between the nodes
 ```
 
 ![The CAF near its peak and its values at the bins of fft-unpadded](docs/img/caf_peak.png)
 
-The true shift is 2345.6 Hz. The FFT without zero padding (`fft-unpadded`) gives the CAF only at bins `fs/N` = 60 Hz apart, so its maximum is found to within a bin; the other methods locate it more finely.
+The figure shows the CAF of this pair near its peak (blue) and what `fft-unpadded` sees of it: the FFT without zero padding gives the CAF only at bins `fs/N` = 60 Hz apart (orange), so its maximum is found to within a bin. `czt` evaluates the CAF on the 1 Hz grid you give it, and `hierarchical` refines the maximum between the nodes.
 
 ### Your own signals
 
