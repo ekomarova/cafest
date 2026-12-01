@@ -94,8 +94,8 @@ def capon_from_burg(a: np.ndarray, p_err: float, freqs: np.ndarray, fs: float) -
     for k in range(m):
         i = np.arange(m - k)
         psi[k] = np.sum((m - k - 2 * i) * np.conj(a[i]) * a[i + k]) / p_err
-    k = np.arange(1, m, dtype=np.float64)
-    e = np.exp(-2j * np.pi * (freqs[:, None] * k[None, :]) / fs)  # (F, m-1)
+    lags = np.arange(1, m, dtype=np.float64)
+    e = np.exp(-2j * np.pi * (freqs[:, None] * lags[None, :]) / fs)  # (F, m-1)
     s = psi[0].real + 2.0 * (e @ psi[1:, None])[:, 0].real
     return 1.0 / s
 
