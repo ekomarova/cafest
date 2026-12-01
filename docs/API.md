@@ -69,7 +69,7 @@ Signal model: `rx` is `ref` delayed and shifted by one constant `f`, plus noise.
 
 `fft-zeropad`, `czt`, `filterbank-*` and `block-decim` give the CAF on the grid, so their accuracy is limited by `df`. `fft-unpadded` is the coarse spectrum (bins `fs/N` wide) that the refiners start from; the refiners (the last six) locate the peak between bins. Two-stage: with `lags` the method first finds the lag with a coarse `fft-unpadded` search over `lags`, then refines at that lag. What each method does and its known biases: [OVERVIEW.md](OVERVIEW.md).
 
-Errors: an unknown method raises `KeyError`; wrong shapes, lags outside `[-(M-1), N-1]` or a grid the method cannot use raise `ValueError`.
+Errors: an unknown method raises `KeyError`; wrong shapes, NaN or inf or all zeros in `ref` or `rx` (the CAF of an all-zero signal is zero everywhere and has no peak), lags outside `[-(M-1), N-1]` or a grid the method cannot use raise `ValueError`.
 
 ## Other tools
 
