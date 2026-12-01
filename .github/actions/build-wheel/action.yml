@@ -1,5 +1,5 @@
 name: Build wheel
-description: Build the pure-Python wheel; nothing is uploaded or stored
+description: Build the pure-Python wheel and upload it as the "wheel" artifact (kept for 1 day)
 
 runs:
   using: composite
@@ -10,3 +10,11 @@ runs:
     - name: Build wheel
       run: uv build --wheel
       shell: bash
+
+    - name: Upload wheel
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: wheel
+        path: dist/*.whl
+        if-no-files-found: error
+        retention-days: 1

@@ -1,10 +1,17 @@
 name: Run tests
-description: Build the wheel, install it and run pytest against it
+description: Download the wheel built by the build job, install it and run pytest against it
 
 runs:
   using: composite
   steps:
-    - uses: ./.github/actions/build-wheel
+    - name: Setup environment
+      uses: ./.github/actions/setup-env
+
+    - name: Download wheel
+      uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      with:
+        name: wheel
+        path: dist
 
     - run: uv sync --no-install-project --group dev
       shell: bash
