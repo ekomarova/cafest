@@ -19,6 +19,7 @@ K_METHODS = [
     "parabolic-interp",
     "three-bin-interp",
     "hierarchical",
+    "dtft-newton",
     "capon-burg",
     "capon-sample",
     "music",

@@ -1,6 +1,6 @@
 # CAFest
 
-Test bench and reference implementations of 12 estimators of the frequency shift (Doppler) between a reference and a received signal, computed from their cross-ambiguity function (CAF). One call, the same data, accuracy against the Cramér–Rao bound, and speed.
+Test bench and reference implementations of 13 estimators of the frequency shift (Doppler) between a reference and a received signal, computed from their cross-ambiguity function (CAF). One call, the same data, accuracy against the Cramér–Rao bound, and speed.
 
 ## Installing
 
@@ -52,13 +52,13 @@ The input is one pair of 1-D signals. Several channels, batches of pairs or 2-D 
 
 ## Methods
 
-12 methods in three groups:
+13 methods in three groups:
 
 | group | methods |
 |---|---|
 | CAF on a frequency grid | `fft-zeropad`, `czt`, `filterbank-overlap-save`, `filterbank-scipy`, `block-decim` |
 | coarse spectrum (bins `fs/N` wide, no zero padding) | `fft-unpadded` |
-| refinement of the peak | `parabolic-interp`, `three-bin-interp`, `hierarchical`, `capon-burg`, `capon-sample`, `music` |
+| refinement of the peak | `parabolic-interp`, `three-bin-interp`, `hierarchical`, `dtft-newton`, `capon-burg`, `capon-sample`, `music` |
 
 Two ways to call it: with a known delay (the signals are aligned), or with `lags=(lo, hi)` to search a window of lags for the delay.
 
@@ -69,7 +69,7 @@ Starting points; the biases and failure cases are in "Known limitations" of [doc
 | if you need | start with |
 |---|---|
 | the CAF on a grid of any step and band | `czt` (no grid restrictions); `fft-zeropad` when `fs/df` is an integer |
-| an estimate finer than the grid step | `hierarchical` (coarse grid, then a fine search around the peak) |
+| an estimate finer than the grid step | `hierarchical` (coarse grid, then a fine search around the peak); `dtft-newton` (no grid: Newton's method on the peak of the FFT) |
 | a cheap refinement of an FFT peak | `parabolic-interp` on a fine grid; `three-bin-interp` for a tone that fills the whole frame |
 | an unknown delay (`lags=(lo, hi)`) | any grid method over a window of lags; the refiners first find the lag with a coarse `fft-unpadded` stage |
 | all lags at once | `block-decim` (block sums; `d = 1` is exact, a larger `d` is approximate and suits small shifts) |

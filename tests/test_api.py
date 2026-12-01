@@ -26,6 +26,7 @@ def test_registry_contents():
         "capon-burg",
         "capon-sample",
         "czt",
+        "dtft-newton",
         "fft-unpadded",
         "fft-zeropad",
         "filterbank-overlap-save",

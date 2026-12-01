@@ -6,6 +6,7 @@ from . import (  # noqa: F401
     block_decim,
     capon_music,
     chirp_z,
+    dtft_newton,
     fft_unpadded,
     fft_zeropad,
     filterbank_overlap_save,
