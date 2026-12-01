@@ -27,7 +27,7 @@ for method in ("fft-unpadded", "czt", "hierarchical"):
 # hierarchical 2345.54   refined between the nodes
 ```
 
-![The CAF near its peak and its values at the bins of fft-unpadded](docs/img/caf_peak.png)
+![The CAF near its peak and its values at the bins of fft-unpadded](https://raw.githubusercontent.com/ekomarova/cafest/main/docs/img/caf_peak.png)
 
 The figure shows the CAF of this pair near its peak (blue) and what `fft-unpadded` sees of it: the FFT without zero padding gives the CAF only at bins `fs/N` = 60 Hz apart (orange), so its maximum is found to within a bin. `czt` evaluates the CAF on the 1 Hz grid you give it, and `hierarchical` refines the maximum between the nodes.
 
@@ -63,7 +63,7 @@ The input is one pair of 1-D signals. Several channels, batches of pairs or 2-D 
 | coarse spectrum (bins `fs/N` wide, no zero padding) | `fft-unpadded` |
 | refinement of the peak | `parabolic-interp`, `three-bin-interp`, `hierarchical`, `dtft-newton`, `capon-burg`, `capon-sample`, `music` |
 
-![Estimates of the 13 methods at low and at high noise](docs/img/method_estimates.png)
+![Estimates of the 13 methods at low and at high noise](https://raw.githubusercontent.com/ekomarova/cafest/main/docs/img/method_estimates.png)
 
 Two ways to call it: with a known delay (the signals are aligned), or with `lags=(lo, hi)` to search a window of lags for the delay.
 
@@ -80,7 +80,7 @@ Two ways to call it: with a known delay (the signals are aligned), or with `lags
 
 ## Status and limitations
 
-Early version (0.1.0, alpha). Results come from simulation on synthetic signals with white noise; do not transfer conclusions about which method is better to real data without checking. See "Known limitations" in [docs/OVERVIEW.md](docs/OVERVIEW.md).
+Early version (0.1.0, alpha). Results come from simulation on synthetic signals with white noise; do not transfer conclusions about which method is better to real data without checking. See "Known limitations" in [docs/OVERVIEW.md](https://github.com/ekomarova/cafest/blob/main/docs/OVERVIEW.md).
 
 ## Building
 
@@ -94,6 +94,6 @@ The wheel appears in `dist/`. Install it with `pip install dist/*.whl`.
 
 ## More information
 
-- [docs/OVERVIEW.md](docs/OVERVIEW.md): how the package works, where each method comes from (the methods are implementations of published algorithms), the signal model and input data, what is checked, known limitations, references.
-- [docs/API.md](docs/API.md): full description of `estimate`, `Result` and the method parameters.
-- [tests/sanity/](tests/sanity/): quick acceptance tests with known answers (`pytest -m sanity`); each test file starts with a docstring that says what it checks.
+- [docs/OVERVIEW.md](https://github.com/ekomarova/cafest/blob/main/docs/OVERVIEW.md): how the package works, where each method comes from (the methods are implementations of published algorithms), the signal model and input data, what is checked, known limitations, references.
+- [docs/API.md](https://github.com/ekomarova/cafest/blob/main/docs/API.md): full description of `estimate`, `Result` and the method parameters.
+- [tests/sanity/](https://github.com/ekomarova/cafest/tree/main/tests/sanity): quick acceptance tests with known answers (`pytest -m sanity`); each test file starts with a docstring that says what it checks.
