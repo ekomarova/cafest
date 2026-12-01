@@ -116,15 +116,9 @@ def _check_finite(name: str, x: np.ndarray) -> None:
         )
 
 
-# Only the speed of _check_nonzero depends on this: a signal is searched from its start in pieces of this many samples.
-_ZERO_CHECK_HEAD = 1024
-
-
 def _check_nonzero(name: str, x: np.ndarray) -> None:
     """Raise ValueError if the non-empty 1-D complex array `x` is all zeros (an empty array is left to the methods)."""
-    # any() does not stop at the first non-zero element of a complex array; a real signal has a non-zero sample in its
-    # first few, so look there first and scan the rest only if the start is all zeros. The answer is exact either way.
-    if x.size == 0 or x[:_ZERO_CHECK_HEAD].any() or x.any():
+    if x.size == 0 or x.any():
         return
     raise ValueError(
         f"{name} is all zeros: the CAF is identically zero and has no peak, so there is no shift to estimate"
