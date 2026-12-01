@@ -1,8 +1,8 @@
 """filterbank-overlap-save: CAF through a filter bank and sectioned (overlap-save) convolution.
 
-Section length is nfft = next_fast_len(L + M - 1) with L = c*M (c is a parameter, its default was chosen by timing on
-a dev set); the block advance is nfft - M + 1. The first M-1 outputs of each circular convolution are wrapped around and
-discarded (standard overlap-save).
+Section length is nfft = next_fast_len(L + M - 1) with L = c*M (c is a parameter, default 2); the block
+advance is nfft - M + 1. The first M-1 outputs of each circular convolution are wrapped around and discarded (standard
+overlap-save).
 """
 
 from __future__ import annotations
@@ -107,8 +107,8 @@ def filterbank_overlap_save(
     c : int, optional
         Section length factor: each section takes about c * len(ref) new samples of `rx`. It only affects speed, not
         the CAF. A small c wastes work: the first len(ref) - 1 outputs of every section are discarded and there are
-        many sections. A large c makes each FFT longer and fits fewer filters into `mem_budget_mb` per pass; on a
-        dev set c = 8 was 3-4 times slower than c = 2, and c = 1 and c = 2 were about equally fast. Default: 2.
+        many sections. A large c makes each FFT longer and fits fewer filters into `mem_budget_mb` per pass; c = 8
+        can be 3-4 times slower than c = 2, while c = 1 and c = 2 are about equally fast. Default: 2.
     mem_budget_mb : float, optional
         Memory budget for the intermediate arrays, MB. The frequencies are processed in chunks that fit into it, so
         a smaller value lowers peak memory at the cost of speed. It does not change the CAF. Default: 256.0.
