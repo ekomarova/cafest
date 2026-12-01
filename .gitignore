@@ -17,10 +17,12 @@ docs/*
 !docs/OVERVIEW.md
 !docs/img/
 
-# local-only: original code and the audit of it
+# local-only: archived code and the data made from it
 legacy/
 tests/golden/
 tools/legacy/
+
+# local-only: benchmark results and logs
 results/
 tools/benchmarks/logs/
 
