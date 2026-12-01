@@ -18,7 +18,7 @@ reference/                   slow reference implementations written straight fro
 tests/                       pytest suite; tests/sanity/ = fast acceptance tests with known answers (marker `sanity`)
 tools/                       benchmarks/ (timing), experiments/ (parameter sweeps on your signals), docs/: scripts,
                              not part of the package
-docs/                        only API.md and OVERVIEW.md are tracked
+docs/                        API.md, OVERVIEW.md and img/ (the README figures) are tracked; the rest is local-only
 ```
 
 `build/`, `.venv/` and the other paths in `.gitignore` are local-only; never `git add -f` them.
@@ -36,7 +36,7 @@ Build and run: `uv sync && uv pip install .`, then `uv run pytest`. The wheel is
 
 ## Before every commit
 
-There is no git hook, so run these yourself. CI (`.github/workflows/lint.yml`) runs the same checks. Tool: `pip install ruff` (version is not pinned).
+There is no git hook, so run these yourself. CI runs ruff (`.github/workflows/lint.yml`) and the tests against the built wheel (`.github/workflows/wheel.yml`). Ruff is not a project dependency: `pip install ruff` (version is not pinned) or run it as `uvx ruff ...`.
 
 1. Python: `ruff check .` and `ruff format --check .`. Fix with `ruff check --fix .` and `ruff format .`.
 2. `uv run pytest` (all) and `uv run pytest -m sanity` (fast check). Say in the report if something was not run.

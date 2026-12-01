@@ -24,13 +24,13 @@ print(cafest.estimate("czt", pair.ref, pair.rx, grid).f_hat)           # 2346.0 
 print(cafest.estimate("hierarchical", pair.ref, pair.rx, grid).f_hat)  # 2345.54 (refined)
 ```
 
-![CAF near the peak, the 1 Hz grid nodes and the refined estimate](docs/img/estimate_example.png)
+![The CAF near its peak and its values at the bins of fft-unpadded](docs/img/caf_peak.png)
 
-The true shift is 2345.6 Hz. All methods share the call `cafest.estimate(...)`, so they can be run on the same data and compared. The figure is made by `tools/docs/plot_readme_figure.py`.
+The true shift is 2345.6 Hz. The FFT without zero padding (`fft-unpadded`) gives the CAF only at bins `fs/N` = 60 Hz apart, so its maximum is found to within a bin; the other methods locate it more finely.
 
 ### Your own signals
 
-`ref` and `rx` can be any 1-D complex arrays, not only those made by `cafest.signals`. The sampling rate is given in the grid: `GridSpec(fs=...)` must be the real sampling rate of your signals, otherwise the result is in wrong Hz.
+`ref` and `rx` can be any 1-D complex arrays, not only those made by `cafest.signals`; `GridSpec(fs=...)` must be their real sampling rate, otherwise the result is in wrong Hz.
 
 ```python
 grid = GridSpec(fs=250e3, f_min=0.0, f_max=3000.0, df=1.0)   # signals sampled at 250 kHz, search 0..3000 Hz
@@ -44,9 +44,9 @@ print(cafest.estimate("fft-zeropad", ref, rx, grid).f_hat)    # ref, rx: your ar
 
 ## What it does and does not do
 
-It covers the estimation stage: given a reference and a received signal (and, for an unknown delay, a window of lags) it returns the frequency shift in Hz. Pre-processing (clutter and direct-signal suppression), detection (CFAR), tracking and several targets are outside the package. CPU only.
+It covers the estimation stage: given a reference and a received signal (and, for an unknown delay, a window of lags) it returns the frequency shift in Hz. Pre-processing (clutter and direct-signal suppression), detection (CFAR) and tracking are outside the package. CPU only.
 
-The model is one constant frequency shift (narrowband Doppler); scaling of the time axis (the wideband ambiguity function), a drifting shift and several shifts in one pair are not modelled, see [docs/OVERVIEW.md](docs/OVERVIEW.md).
+The model is one constant frequency shift (narrowband Doppler) of one target; scaling of the time axis (the wideband ambiguity function), a drifting shift and several shifts in one pair are not modelled.
 
 The input is one pair of 1-D signals. Several channels, batches of pairs or 2-D signals are not supported (`estimate` raises `ValueError` for an array that is not 1-D); to process many pairs, call `estimate` in a loop.
 
@@ -60,11 +60,11 @@ The input is one pair of 1-D signals. Several channels, batches of pairs or 2-D 
 | coarse spectrum (bins `fs/N` wide, no zero padding) | `fft-unpadded` |
 | refinement of the peak | `parabolic-interp`, `three-bin-interp`, `hierarchical`, `dtft-newton`, `capon-burg`, `capon-sample`, `music` |
 
+![Estimates of the 13 methods at low and at high noise](docs/img/method_estimates.png)
+
 Two ways to call it: with a known delay (the signals are aligned), or with `lags=(lo, hi)` to search a window of lags for the delay.
 
 ### Which method to choose
-
-Starting points; the biases and failure cases are in "Known limitations" of [docs/OVERVIEW.md](docs/OVERVIEW.md).
 
 | if you need | start with |
 |---|---|
@@ -77,10 +77,7 @@ Starting points; the biases and failure cases are in "Known limitations" of [doc
 
 ## Status and limitations
 
-Early version (0.1.0, alpha).
-
-- `capon-burg` is a poor estimator for this task; `capon-sample` and `music` are slow (a few seconds per call at N = 10000).
-- Results come from simulation on synthetic signals with white noise; do not transfer conclusions about which method is better to real data without checking. See "Known limitations" in [docs/OVERVIEW.md](docs/OVERVIEW.md).
+Early version (0.1.0, alpha). Results come from simulation on synthetic signals with white noise; do not transfer conclusions about which method is better to real data without checking. See "Known limitations" in [docs/OVERVIEW.md](docs/OVERVIEW.md).
 
 ## Building
 
@@ -92,20 +89,8 @@ uv build --wheel
 
 The wheel appears in `dist/`. Install it with `pip install dist/*.whl`.
 
-To run the tests against the built wheel (this is what CI does):
-
-```
-uv sync --no-install-project --group dev
-uv pip install dist/*.whl
-uv run --no-sync pytest
-```
-
 ## More information
 
-- [docs/OVERVIEW.md](docs/OVERVIEW.md): how the package works, where each method comes from, how test data is generated, known limitations, references, related software.
+- [docs/OVERVIEW.md](docs/OVERVIEW.md): how the package works, where each method comes from (the methods are implementations of published algorithms), the signal model and input data, what is checked, known limitations, references.
 - [docs/API.md](docs/API.md): full description of `estimate`, `Result` and the method parameters.
 - [tests/sanity/](tests/sanity/): quick acceptance tests with known answers (`pytest -m sanity`); each test file starts with a docstring that says what it checks.
-
-## References and credits
-
-The methods are implementations of published algorithms; the sources are listed in [docs/OVERVIEW.md](docs/OVERVIEW.md).
