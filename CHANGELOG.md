@@ -15,4 +15,7 @@ All notable changes to the project will be documented in this file.
 ### Fixed
 - Kept `capon-burg` defined on noise-free tones [#11](https://github.com/ekomarova/cafest/pull/11)
 - Gave `parabolic-interp` and `three-bin-interp` the clear `ValueError` for a band narrower than one bin of the unpadded spectrum [#13](https://github.com/ekomarova/cafest/pull/13)
-- Named the offending values in the `ValueError` for `k` in `fft-unpadded`, `base` in `parabolic-interp` and `f_min` in `block-decim` [#21](https://github.com/ekomarova/cafest/pull/21)
+- Fixed `filterbank-overlap-save` failing with `could not broadcast` when `rx` is much longer than the lag window [#17](https://github.com/ekomarova/cafest/pull/17)
+- Made `capon-burg`, `capon-sample` and `music` raise `ValueError` for an order larger than the signal and for a fine grid too large for memory (`MAX_FINE_BYTES`) [#18](https://github.com/ekomarova/cafest/pull/18)
+- Made `GridSpec` reject NaN, infinity, `fs <= 0`, `df <= 0` and `f_min > f_max` on construction [#19](https://github.com/ekomarova/cafest/pull/19)
+- Made `estimate` reject NaN, infinity and all-zero `ref` or `rx` with a `ValueError` [#20](https://github.com/ekomarova/cafest/pull/20)

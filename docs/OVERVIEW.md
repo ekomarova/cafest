@@ -39,6 +39,21 @@ A one-off check (not in the test suite; `N` = 10000, SNR 10 dB) of MSK at 62.5 s
 - `three-bin-interp` (`jacobsen`, `candan`) is 6.5 to 24 times the bound for QAM16 (1.1 to 1.6 for MSK, PSK2, PSK4), because the amplitude of `rx * conj(ref)` varies.
 - At 6 MHz `fft-zeropad`, `block-decim`, `hierarchical`, `capon-*` and `music` are slower: the FFT is padded to `fs / df` points, and the fine band of the refiners grows with the coarse bin `fs / N` at a fixed step of 0.01 Hz. `step_hz` = 0.1 restores the cost without a noticeable loss of accuracy.
 
+## Input data
+
+`ref` and `rx` must be complex envelopes. A real array is accepted without a warning (converted to `complex128` with a zero imaginary part), but what comes out depends on what the array is:
+
+| data | result |
+|---|---|
+| Complex envelope (MSK, PSK2, PSK4, QAM16), any carrier and bandwidth | Works. This is what the tests cover. |
+| Real envelope without a carrier (baseband BPSK) | Works: it is a valid complex envelope. |
+| Real passband signal (for example ADC samples at an intermediate frequency), both arrays real | The shift is not determined: the CAF has two equal peaks at +shift and -shift, so the sign is arbitrary. `capon-burg`, `capon-sample` and `music` are biased as well. Convert to an analytic signal or to complex baseband first. |
+| One array real, the other complex | The sign is kept. `music` and, less, `capon-burg` and `capon-sample` are biased by a second term near twice the carrier; the other methods behave as on complex data. |
+| Analytic signal made from a real one (`scipy.signal.hilbert`) | The other methods behave as on complex data; `capon-burg`, `capon-sample` and `music` stay biased even without noise. |
+| Wideband Doppler, a drifting shift, several shifts | Outside the model. |
+| Coloured noise, I/Q imbalance, a DC offset | Not checked. |
+
+
 ## Test data
 
 `generate(SignalSpec(...), seed)` in `cafest.signals` returns a pair `ref`, `rx`. The reference is a complex baseband signal with a carrier (default `fs` = 600 kHz, carrier 30 kHz, 9600 bit/s, 10000 samples; `msk`, `psk2`, `psk4` or `qam16`) with random symbols. `rx` is the reference, optionally delayed (the delay may be fractional) and multiplied by `exp(j*2*pi*shift*n/fs)`, plus complex Gaussian noise at the requested SNR (`noisy="rx"`: only `rx` is noisy, `"both"`: the reference too). Symbols and noise come from independent streams of one `numpy.random.SeedSequence`, so a seed reproduces a pair.

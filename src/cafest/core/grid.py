@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -14,12 +15,29 @@ class GridSpec:
 
     `fs` is the sampling rate of the signals passed to `cafest.estimate` (the only place it is given), `f_min` and
     `f_max` bound the search band, `df` is the step between grid points.
+
+    Raises ValueError on construction if a number is not finite, if `fs` or `df` is not positive, or if
+    f_min > f_max (f_min == f_max is a grid of one point). Whether (f_max - f_min)/df and fs/df are integers is not
+    checked here: only some methods need it, and they check it themselves.
     """
 
     fs: float
     f_min: float
     f_max: float
     df: float
+
+    def __post_init__(self) -> None:
+        """Reject values that no method can use, so that every method fails the same way on them."""
+        for name in ("fs", "f_min", "f_max", "df"):
+            value = getattr(self, name)
+            if not math.isfinite(value):
+                raise ValueError(f"GridSpec.{name} must be finite, got {value}")
+        if self.fs <= 0.0:
+            raise ValueError(f"GridSpec.fs must be > 0, got {self.fs}")
+        if self.df <= 0.0:
+            raise ValueError(f"GridSpec.df must be > 0, got {self.df}")
+        if self.f_min > self.f_max:
+            raise ValueError(f"GridSpec.f_min must be <= f_max, got f_min={self.f_min}, f_max={self.f_max}")
 
     @property
     def n_points(self) -> int:

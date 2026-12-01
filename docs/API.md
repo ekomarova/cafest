@@ -25,6 +25,8 @@ GridSpec(fs, f_min, f_max, df)
 
 All four numbers are in Hz. The grid points are `f_min, f_min + df, ..., f_max` (both ends included, so `(f_max - f_min) / df` must be an integer).
 
+`GridSpec(...)` raises `ValueError` if a number is NaN or infinite, if `fs` or `df` is not positive, or if `f_min > f_max` (`f_min == f_max` is a grid of one point). Whether `(f_max - f_min) / df` and `fs / df` are integers is checked only by the methods that need it.
+
 | field | meaning |
 |---|---|
 | `fs` | sampling rate of `ref` and `rx` |
@@ -63,9 +65,11 @@ Signal model: `rx` is `ref` delayed and shifted by one constant `f`, plus noise.
 | `capon-sample` | two-stage | `order` or `order_frac` |
 | `music` | two-stage | `order`, `q`, `driver` (`svd` or `eigh`) |
 
+`capon-burg`, `capon-sample` and `music` raise `ValueError` for an `order` larger than the signal and for a fine grid whose arrays would need more than 1 GiB (order x fine-grid points x 16 bytes). This happens on very short signals, whose coarse bin `fs/N` is wide, and on long signals with a large `order`. Change the limit for one call with the argument `max_fine_bytes` (bytes, `math.inf` removes it), or for all calls by assigning `cafest.methods.capon_music.MAX_FINE_BYTES` (the default of the argument).
+
 `fft-zeropad`, `czt`, `filterbank-*` and `block-decim` give the CAF on the grid, so their accuracy is limited by `df`. `fft-unpadded` is the coarse spectrum (bins `fs/N` wide) that the refiners start from; the refiners (the last six) locate the peak between bins. Two-stage: with `lags` the method first finds the lag with a coarse `fft-unpadded` search over `lags`, then refines at that lag. What each method does and its known biases: [OVERVIEW.md](OVERVIEW.md).
 
-Errors: an unknown method raises `KeyError`; wrong shapes, lags outside `[-(M-1), N-1]` or a grid the method cannot use raise `ValueError`.
+Errors: an unknown method raises `KeyError`; wrong shapes, NaN or inf or all zeros in `ref` or `rx` (the CAF of an all-zero signal is zero everywhere and has no peak), lags outside `[-(M-1), N-1]` or a grid the method cannot use raise `ValueError`.
 
 ## Other tools
 
