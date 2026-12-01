@@ -8,6 +8,7 @@ import pytest
 
 import cafest
 from cafest import GridSpec
+from cafest.methods import capon_music
 from cafest.signals import SignalSpec, generate
 
 FS = 600e3
@@ -72,6 +73,25 @@ def test_unknown_acm_of_capon_burg_is_rejected_with_its_value(lags):
     p = _pair()
     with pytest.raises(ValueError, match=r"acm must be 'sample' or 'burg', got 'toeplitz'"):
         cafest.estimate("capon-burg", p.ref, p.rx, GRID, lags=lags, acm="toeplitz")
+
+
+@pytest.mark.parametrize("lags", [None, (0, 3)])
+def test_unknown_acm_is_reported_before_the_other_arguments_are_checked(lags):
+    p = _pair()
+    huge_order = 10 * M  # also invalid, and checked after the coarse search
+    with pytest.raises(ValueError, match=r"acm must be 'sample' or 'burg', got 'toeplitz'"):
+        cafest.estimate("capon-burg", p.ref, p.rx, GRID, lags=lags, acm="toeplitz", order=huge_order)
+
+
+def test_unknown_acm_is_rejected_before_the_coarse_search(monkeypatch):
+    p = _pair()
+
+    def fail(*args, **kwargs):
+        raise AssertionError("the coarse search ran although acm is invalid")
+
+    monkeypatch.setattr(capon_music, "_coarse", fail)
+    with pytest.raises(ValueError, match=r"got 'toeplitz'"):
+        cafest.estimate("capon-burg", p.ref, p.rx, GRID, acm="toeplitz")
 
 
 def test_f_min_off_the_df_grid_of_an_fft_method_is_rejected_with_both_numbers():
