@@ -54,6 +54,7 @@ def _check_order_and_memory(
     `max_fine_bytes` (None: MAX_FINE_BYTES of this module, read at the call so that assigning it takes effect).
     """
     pseudospectra.check_order(p, n_signal)
+    limit: float
     if max_fine_bytes is None:
         limit = MAX_FINE_BYTES
     elif max_fine_bytes > 0:

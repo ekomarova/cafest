@@ -25,7 +25,7 @@ from ..core.lags import check_lags, conj_ref, lags_per_chunk
 from ..core.peak import argmax_abs_2d
 
 
-def _diag_shift(q: int) -> int:
+def _diag_shift(q: np.ndarray) -> np.ndarray:
     """Diagonal of P that holds lag block q (hook for mutation tests)."""
     return q
 
@@ -168,9 +168,11 @@ def block_decim(
     --------
     >>> cafest.estimate("block-decim", ref, rx, grid, d=4).f_hat
     """
-    search_lags = lags is not None
-    caf2d, plan = caf_blockdecim(ref, rx, grid, d, lags if search_lags else (0, 0), mem_budget_mb, row_block, stages)
+    window = (0, 0) if lags is None else lags
+    caf2d, plan = caf_blockdecim(ref, rx, grid, d, window, mem_budget_mb, row_block, stages)
     freqs = grid.freqs()
     with stages("post"):
         i, j = argmax_abs_2d(caf2d)
-    return Result(float(freqs[j]), lags[0] + i if search_lags else None, plan, caf2d if search_lags else caf2d[0])
+    if lags is None:
+        return Result(float(freqs[j]), None, plan, caf2d[0])
+    return Result(float(freqs[j]), lags[0] + i, plan, caf2d)
