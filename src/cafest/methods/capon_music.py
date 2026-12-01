@@ -119,6 +119,8 @@ def _capon_burg(
     max_fine_bytes: float | None,
 ) -> Result:
     """Capon refinement shared by capon-burg (acm='burg') and capon-sample (acm='sample')."""
+    if acm not in ("sample", "burg"):  # checked first: a wrong name must not cost a coarse search
+        raise ValueError(f"acm must be 'sample' or 'burg', got {acm!r}")
     n = ref.shape[0]
     f_c, bin_hz = _coarse(ref, rx, grid, stages, k)
     p = _order(method, n, order, order_frac, code_variant)
@@ -133,11 +135,9 @@ def _capon_burg(
             rm = pseudospectra.toeplitz_hermitian(r)
         with stages("mid"):
             pk = pseudospectra.capon_pseudospectrum(rm, freqs, grid.fs)
-    elif acm == "burg":
+    else:
         with stages("mid"):
             pk = pseudospectra.capon_burg_pseudospectrum(x, p, freqs, grid.fs)
-    else:
-        raise ValueError("acm must be 'sample' or 'burg'")
     with stages("post"):
         j = argmax_abs(pk)
     return Result(

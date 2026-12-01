@@ -44,9 +44,9 @@ def caf_blockdecim(
     p_matrix_bytes_max, alias_limit_hz); d = 1 is the exact CAF."""
     m, nx = ref.shape[0], rx.shape[0]
     lo, hi = check_lags(lags, m, nx)
-    d = int(d)
+    d_arg, d = d, int(d)
     if d < 1 or m // d < 1:
-        raise ValueError("d must satisfy 1 <= d <= len(ref)")
+        raise ValueError(f"d must satisfy 1 <= d <= len(ref) = {m}, got d={d_arg}")
     n_blocks = m // d
     lp = grid.fs / (d * grid.df)
     if abs(lp - round(lp)) > 1e-9:
@@ -59,7 +59,7 @@ def caf_blockdecim(
         raise ValueError(f"band exceeds +-fs/(2d) = {nyq} Hz: aliasing after decimation")
     q0 = grid.f_min / grid.df
     if abs(q0 - round(q0)) > 1e-9:
-        raise ValueError("f_min must be a multiple of df")
+        raise ValueError(f"f_min must be a multiple of df, got f_min={grid.f_min}, df={grid.df}")
     band = (int(round(q0)) + np.arange(grid.n_points)) % lp
 
     def tick(name: str) -> AbstractContextManager[Any]:
